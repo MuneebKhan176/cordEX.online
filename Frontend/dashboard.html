@@ -53,6 +53,14 @@ main{max-width:1120px;margin:0 auto;padding:28px 32px 60px}
 .acct{margin-top:14px;font:500 .8rem var(--mono);color:var(--t2);display:flex;gap:10px;align-items:center}
 .copy{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid var(--b2);color:var(--t2);border-radius:100px;font:600 .7rem var(--mono);padding:4px 11px;cursor:pointer;transition:all .25s}
 .copy:hover{border-color:var(--g);color:#fff}.copy .ic{width:13px;height:13px}.copy.ok{border-color:var(--g);color:var(--g)}
+/* total valuation: refresh + breakdown */
+.vl{display:flex;align-items:center;gap:10px}
+.rf{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--b2);background:none;color:var(--t2);cursor:pointer;transition:border-color .25s,color .25s,transform .4s var(--ease)}
+.rf:hover{border-color:var(--g);color:#fff}.rf:active{transform:scale(.9)}.rf .ic{width:15px;height:15px}
+.rf.rot .ic{animation:sp .8s linear infinite}
+.brk{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;font:500 .78rem var(--mono);color:var(--t2)}
+.brk span{display:inline-flex;align-items:center;gap:7px}.brk i{width:7px;height:7px;border-radius:50%;background:var(--c)}.brk b{color:#fff;font-weight:600}
+.brk [data-k=funding]{--c:#d5dcda}.brk [data-k=spot]{--c:var(--g)}.brk [data-k=futures]{--c:#627eea}
 .acts{display:flex;gap:12px}
 .ab{display:flex;flex-direction:column;align-items:center;gap:9px;background:none;border:0;color:var(--t2);font-size:.76rem;font-weight:600;cursor:pointer;text-decoration:none;transition:color .25s}
 .ab span{width:56px;height:56px;border-radius:18px;border:1px solid var(--b2);display:grid;place-items:center;transition:border-color .3s,background .3s,transform .4s var(--ease)}
@@ -213,6 +221,7 @@ tbody tr{transition:background .2s}tbody tr:hover{background:rgba(255,255,255,.0
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.5-5.8M20 4v5h-5"/></symbol>
 </defs></svg>
 <script>const I=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`</script>
 
@@ -252,8 +261,9 @@ tbody tr{transition:background .2s}tbody tr:hover{background:rgba(255,255,255,.0
 <section class="view on" id="v-overview">
  <div class="hero st" style="--i:0">
   <div>
-   <div class="lab">Total balance</div>
+   <div class="lab vl"><span>Total valuation</span><button class="rf" id="rfBtn" onclick="refreshAll()" aria-label="Refresh balance" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
    <div class="bv" id="bal">$0.00</div>
+   <div class="brk"><span data-k="funding"><i></i>Funding <b id="vFund">—</b></span><span data-k="spot"><i></i>Spot <b id="vSpot">—</b></span><span data-k="futures"><i></i>Futures <b id="vFut">—</b></span></div>
    <div class="acct"><span id="accNum">—</span><button class="copy" id="copyBtn" onclick="copyAcc()"><svg class="ic"><use href="#i-copy"/></svg><span>Copy</span></button></div>
   </div>
   <div class="acts">
@@ -294,7 +304,7 @@ tbody tr{transition:background .2s}tbody tr:hover{background:rgba(255,255,255,.0
 </div></section>
 
 <section class="view" id="v-demo"><div class="fc">
- <div class="strip st"><div><div class="lab" style="margin:0">Current balance</div><b id="demoBal">—</b></div></div>
+ <div class="strip st"><div><div class="lab" style="margin:0">Total valuation</div><b id="demoBal">—</b></div></div>
  <button class="btn p st" style="--i:1;width:100%;padding:14px" id="demoBtn" onclick="demo()">Claim $50,000</button>
  <div id="demoMsg" class="msg" style="display:none"></div>
 </div></section>
@@ -361,7 +371,7 @@ function show(v,push){
   Q('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   Q('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v&&(b.classList.contains('sl')||b.closest('.bn'))));
   $('title').textContent=v==='overview'?greetTxt:TITLES[v];
-  if(v==='demo')fetchUser();if(v==='transfer')refreshTf();
+  if(v==='demo'){fetchUser();loadValuation()}if(v==='transfer')refreshTf();
   if(v==='overview'&&chartInst)chartInst.resize();
   menu(0);marks();if(push!==false)history.replaceState(null,'','#'+v);scrollTo({top:0});
 }
@@ -372,11 +382,29 @@ document.addEventListener('click',e=>{
   o.className='ripple';o.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2}px;top:${e.clientY-r.top-s/2}px`;b.appendChild(o);setTimeout(()=>o.remove(),600);
 });
 
-/* user */
+/* total valuation (Funding + Spot + Futures) */
+const DEMO_LIMIT=1000;let valuation=null,valLoading=false,valAgain=false;
 function countUp(el,to){
   const from=lastBal,t0=performance.now();
   (function f(t){const k=Math.min((t-t0)/1100,1),e=1-Math.pow(1-k,4);el.textContent=money(from+(to-from)*e);if(k<1)requestAnimationFrame(f);else lastBal=to})(t0);
 }
+async function loadValuation(){
+  if(valLoading){valAgain=true;return}
+  valLoading=true;$('rfBtn').classList.add('rot');
+  try{
+    const r=await fetch('/api/valuation');
+    if(r.status===401){location.href='/login';return}
+    const d=await r.json();if(!d.success)throw new Error(d.message||'failed');
+    valuation=d.data;countUp($('bal'),valuation.total);
+    $('vFund').textContent=money(valuation.funding);$('vSpot').textContent=money(valuation.spot);$('vFut').textContent=money(valuation.futures);
+    $('demoBal').textContent=money(valuation.total);syncDemo();
+  }catch(e){console.error('loadValuation error:',e);if(!valuation)$('bal').textContent='—'}
+  finally{valLoading=false;$('rfBtn').classList.remove('rot');if(valAgain){valAgain=false;loadValuation()}}
+}
+function syncDemo(){const b=$('demoBtn');if(!valuation)return;const ok=valuation.total<DEMO_LIMIT;b.disabled=!ok;b.textContent=ok?'Claim $50,000':'Available below $1,000'}
+function refreshAll(){loadValuation();fetchUser()}
+
+/* user */
 async function fetchUser(){
   try{
     const d=await(await fetch('/api/dashboard')).json();
@@ -390,12 +418,10 @@ async function fetchUser(){
     greetTxt=(h<12?'Good morning, ':h<17?'Good afternoon, ':'Good evening, ')+userData.username;
     if(curView==='overview')$('title').textContent=greetTxt;
     const bal=parseFloat(acc?.balance||0),f=money(bal);
-    countUp($('bal'),bal);
     $('accNum').textContent=acc?.account_number||'—';
     $('aName').textContent=userData.username;$('aMail').textContent=userData.email;
     $('aSince').textContent=new Date(userData.created_at||Date.now()).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
-    $('aNum').textContent=acc?.account_number||'—';$('aBal').textContent=f;$('demoBal').textContent=f;
-    if(bal>0){const b=$('demoBtn');b.disabled=true;b.textContent='Already funded'}
+    $('aNum').textContent=acc?.account_number||'—';$('aBal').textContent=f;
     refreshTf();
   }catch(e){console.error('fetchUser error:',e)}
 }
@@ -509,7 +535,7 @@ async function doTransfer(){
   const idempotencyKey=`txn-${me.user_id}-${toId}-${Date.now()}`;
   try{
     const d=await(await fetch('/api/transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fromAccountId:me.user_id,toAccountId:toId,amount,idempotencyKey})})).json();
-    if(d.success){note(box,`${money(amount)} sent to ${toNum}.`,'success');['tfAcc','tfAmt','tfNote'].forEach(i=>$(i).value='');await fetchUser()}
+    if(d.success){note(box,`${money(amount)} sent to ${toNum}.`,'success');['tfAcc','tfAmt','tfNote'].forEach(i=>$(i).value='');await Promise.all([fetchUser(),loadValuation()])}
     else{
       const em={'Insufficient balance':'Insufficient balance in your account.','Receiver account not active':'The recipient account is blocked or inactive.','Sender account not active':'Your account is blocked. Contact support.','Account not found':'One of the accounts could not be found.','Unauthorized access':'Unauthorized. Log in again.','Ledger imbalance detected':'Internal ledger error. Contact support.','Cannot transfer to same account':'You cannot transfer to your own account.','Invalid amount':'Amount must be greater than zero.','Missing fields':'Fill in all required fields.'};
       const m=Object.entries(em).find(([k])=>(d.message||'').includes(k));
@@ -519,14 +545,15 @@ async function doTransfer(){
   finally{reset()}
 }
 
-/* demo funds */
+/* demo funds (available while total valuation is below $1,000) */
 async function demo(){
   const box=$('demoMsg'),btn=$('demoBtn');btn.disabled=true;btn.textContent='Processing…';
   try{
     const d=await(await fetch('/api/demo-funds',{method:'POST'})).json();
-    if(d.success){note(box,'$50,000 in demo funds added to your account.','success');btn.textContent='Already funded';fetchUser()}
-    else{note(box,d.message||'Request failed.','error');if(d.message&&d.message.includes('already')){btn.textContent='Already funded'}else{btn.disabled=false;btn.textContent='Claim $50,000'}}
-  }catch(e){note(box,'Network error. Try again.','error');btn.disabled=false;btn.textContent='Claim $50,000'}
+    if(d.success){note(box,money(d.data.credited)+' in demo funds added to your account.','success');await Promise.all([loadValuation(),fetchUser()])}
+    else{note(box,d.message||'Request failed.','error');await loadValuation()}
+  }catch(e){note(box,'Network error. Try again.','error')}
+  finally{if(valuation)syncDemo();else{btn.disabled=false;btn.textContent='Claim $50,000'}}
 }
 
 /* assistant */
@@ -550,7 +577,8 @@ addEventListener('resize',marks);
 addEventListener('hashchange',()=>show(location.hash.slice(1),false));
 document.addEventListener('DOMContentLoaded',()=>{
   show(location.hash.slice(1)||'overview',false);
-  fetchUser();connect();loadChart();setInterval(render,1000);
+  fetchUser();loadValuation();connect();loadChart();setInterval(render,1000);
+  setInterval(()=>{if(!document.hidden)loadValuation()},30000);
   $('agentBtn').addEventListener('click',()=>chat());
 });
 </script>

@@ -1,31 +1,24 @@
+/*
+ * ─── RUN THIS SQL ONCE before starting the server ───
+ * ALTER TABLE pending_users
+ *   ADD COLUMN attempts      INT      NOT NULL DEFAULT 0,
+ *   ADD COLUMN locked_until  DATETIME NULL,
+ *   ADD COLUMN last_sent_at  DATETIME NULL,
+ *   ADD COLUMN resend_count  INT      NOT NULL DEFAULT 0;
+ */
 const express = require('express');
 const router = express.Router();
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 
-// db_connection.js now exports `conn` as a mysql2 POOL, plus a
-// getConnection() helper that checks out ONE dedicated connection for a
-// real multi-statement transaction. Plain conn.query(...) calls below
-// (register, login, dashboard, demo-funds) are untouched — pool.query()
-// has the identical signature and works exactly the same as before.
-// Only /verify-email needed a change: it runs a real transaction
-// (BEGIN ... multiple INSERTs ... COMMIT), and pool objects don't have
-// beginTransaction/commit/rollback at all — only a checked-out
-// connection does. That mismatch is exactly what was throwing
-// "conn.beginTransaction is not a function". Fixed below by grabbing a
-// dedicated connection via getConnection() and running the whole
-// transaction on that one connection, releasing it in a finally block —
-// same pattern as Wallets_Config/walletTransfer.js.
 const { conn, jwtSecret, getConnection } = require('../Databases/MySQL/db_connection');
 const { createUserWallets } = require('../Wallets_Config/walletServices');
 const sendVerificationEmail = require('../mailer');
 const verifyToken = require('../middle/middleware');
 const { generateUniqueWalletId } = require('../Wallets_Config/walletIdGenerator');
-
-// 🔗 Mongo side — adjust this path if social_models.js lives somewhere else
 const { SocialProfile } = require('../Databases/MongoDB/social_models');
-
 
 function isValidEmail(email) {
     const regex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.com$/;
@@ -36,105 +29,78 @@ function sendResponse(res, statusCode, success, message, data = null) {
     return res.status(statusCode).json({ success, message, data });
 }
 
+// crypto.randomInt instead of Math.random: codes are no longer guessable from earlier ones
 function generateCode() {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return String(crypto.randomInt(100000, 1000000));
 }
 
 function setAuthCookie(res, token) {
     res.cookie('token', token, {
         httpOnly: true,
-        secure: false,   // 🛠️ Force to false so your localhost browser accepts it over HTTP
-        sameSite: 'Lax',  // 🛠️ 'Lax' plays much friendlier with local development redirects
+        secure: false,
+        sameSite: 'Lax',
         maxAge: 24 * 60 * 60 * 1000
     });
 }
 
-// Promise wrapper around connection.query — `connection` here is always
-// the ONE dedicated connection checked out for this transaction, never
-// the pool. Mirrors the helper in Wallets_Config/walletTransfer.js.
 function query(connection, sql, params) {
     return new Promise((resolve, reject) => {
-        connection.query(sql, params, (err, result) => {
-            if (err) return reject(err);
-            resolve(result);
-        });
+        connection.query(sql, params, (err, result) => (err ? reject(err) : resolve(result)));
     });
 }
-
 function beginTransaction(connection) {
-    return new Promise((resolve, reject) => {
-        connection.beginTransaction((err) => (err ? reject(err) : resolve()));
-    });
+    return new Promise((resolve, reject) => connection.beginTransaction((err) => (err ? reject(err) : resolve())));
 }
-
 function commit(connection) {
-    return new Promise((resolve, reject) => {
-        connection.commit((err) => (err ? reject(err) : resolve()));
-    });
+    return new Promise((resolve, reject) => connection.commit((err) => (err ? reject(err) : resolve())));
 }
-
 function rollback(connection) {
-    return new Promise((resolve) => {
-        // rollback() on a connection that never successfully started a
-        // transaction is a harmless no-op in mysql2 — safe to call
-        // unconditionally in the catch block below.
-        connection.rollback(() => resolve());
-    });
+    return new Promise((resolve) => connection.rollback(() => resolve()));
 }
-
-// createUserWallets(conn, userId, callback) expects a callback-style API —
-// wrap it so it can be awaited alongside the other promisified calls below,
-// while still passing it the SAME transactional connection so every insert
-// in this flow lives inside one BEGIN/COMMIT.
-//
-// NOTE: createUserWallets itself now needs to generate its own
-// SP-/FT-prefixed wallet_id via generateUniqueWalletId(connection,
-// 'spot_wallet', 'wallet_id', 'SP') and (..., 'futures_wallet',
-// 'wallet_id', 'FT') before inserting, since wallet_id is no longer
-// AUTO_INCREMENT. That file wasn't shared with me — send it over and
-// I'll wire it in the same way I did account_number below.
 function createUserWalletsAsync(connection, userId) {
     return new Promise((resolve, reject) => {
-        createUserWallets(connection, userId, (err, wallets) => {
-            if (err) return reject(err);
-            resolve(wallets);
-        });
+        createUserWallets(connection, userId, (err, wallets) => (err ? reject(err) : resolve(wallets)));
     });
 }
 
 // ================= SOCIAL PROFILE HELPER =================
-
 async function ensureSocialProfile(userId, username, email) {
-
-    const profile = await SocialProfile.findOneAndUpdate(
+    return SocialProfile.findOneAndUpdate(
         { userId },
         {
             $setOnInsert: {
-                userId,
-                username,
-                email,
-                displayName: username,
-                bio: '',
-                avatarUrl: '',
-                coverUrl: '',
-                isVerified: false,
-                followersCount: 0,
-                followingCount: 0,
-                postsCount: 0,
+                userId, username, email, displayName: username, bio: '', avatarUrl: '', coverUrl: '',
+                isVerified: false, followersCount: 0, followingCount: 0, postsCount: 0,
             },
         },
-        {
-            upsert: true,
-            returnDocument: 'after',
-            setDefaultsOnInsert: true,
-        }
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
-
-    return profile;
 }
 
-const CODE_EXPIRY_MS = 10 * 60 * 1000;
+// ================= LIMITS =================
+const CODE_EXPIRY_MS   = 10 * 60 * 1000;
+const RESEND_COOLDOWN  = 60 * 1000;        // wait between emails
+const MAX_RESENDS      = 3;                // per pending signup
+const MAX_TRIES        = 5;                // wrong codes before lockout
+const LOCK_MS          = 5 * 60 * 1000;    // lockout length
 const DEMO_AMOUNT = 50000.00;
+const DEMO_THRESHOLD = 1000;   // demo funds can be claimed whenever the TOTAL valuation is below this
+// Wallet APIs are called on the server itself (loopback), with the user's own cookie, so the
+// number used to award demo funds is exactly the number the dashboard shows. Never build this
+// from the Host header (that would be an SSRF hole).
+const INTERNAL_BASE = process.env.INTERNAL_BASE_URL || ('http://127.0.0.1:' + (process.env.PORT || 3000));
+
+// Tiny in-memory IP limiter (no extra package). Resets on server restart.
+const hits = new Map();
+function allow(key, max, windowMs) {
+    const now = Date.now();
+    const arr = (hits.get(key) || []).filter(t => now - t < windowMs);
+    if (arr.length >= max) { hits.set(key, arr); return false; }
+    arr.push(now); hits.set(key, arr); return true;
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (!v.some(t => now - t < 3600000)) hits.delete(k); }, 600000).unref();
+const tooMany = (res, seconds, msg) =>
+    sendResponse(res, 429, false, msg || 'Too many requests. Please wait a moment.', { retryAfter: Math.ceil(seconds) });
 
 // ================= REGISTER PAGE =================
 router.get('/register', (req, res) => {
@@ -142,7 +108,11 @@ router.get('/register', (req, res) => {
 });
 
 // ================= REGISTER USER =================
+// The email is sent in the BACKGROUND. The response goes out as soon as the
+// pending row is saved, so the browser reaches /verify-email immediately.
 router.post('/register', (req, res) => {
+
+    if (!allow('reg:' + req.ip, 10, 15 * 60 * 1000)) return tooMany(res, 900);
 
     const username = req.body.name?.trim();
     const email = req.body.email?.trim();
@@ -151,55 +121,110 @@ router.post('/register', (req, res) => {
 
     if (!username || !email || !password || !confirmPassword)
         return sendResponse(res, 400, false, 'All fields are required');
-
     if (!isValidEmail(email))
         return sendResponse(res, 400, false, 'Invalid email format');
-
     if (password.length < 8)
         return sendResponse(res, 400, false, 'Password must be at least 8 characters');
-
     if (password !== confirmPassword)
         return sendResponse(res, 400, false, 'Passwords do not match');
 
-    const checkUserSql = 'SELECT * FROM users WHERE email = ?';
-
-    conn.query(checkUserSql, [email], (err, result) => {
+    conn.query('SELECT id FROM users WHERE email = ?', [email], (err, result) => {
 
         if (err) return sendResponse(res, 500, false, 'Database error');
         if (result.length > 0) return sendResponse(res, 409, false, 'Email already exists');
 
-        bcrypt.hash(password, 10, (err, hashedPassword) => {
+        // Re-registering the same email must not be a way around the resend cooldown
+        conn.query('SELECT last_sent_at FROM pending_users WHERE email = ?', [email], (err, rows) => {
 
-            if (err) return sendResponse(res, 500, false, 'Password hashing failed');
+            if (err) return sendResponse(res, 500, false, 'Database error');
 
-            const code = generateCode();
-            const expiresAt = new Date(Date.now() + CODE_EXPIRY_MS);
+            if (rows.length) {
+                const wait = RESEND_COOLDOWN - (Date.now() - new Date(rows[0].last_sent_at || 0).getTime());
+                if (wait > 0)
+                    return tooMany(res, wait / 1000, 'A code was just sent. Check your inbox.');
+            }
 
-            conn.query('DELETE FROM pending_users WHERE email = ?', [email], async () => {
+            bcrypt.hash(password, 10, (err, hashedPassword) => {
 
-                // pending_users.id has no AUTO_INCREMENT anymore — generate
-                // it up front. pool.query works fine here since this isn't
-                // a multi-statement transaction.
-                let pendingId;
-                try {
-                    pendingId = await generateUniqueWalletId(conn, 'pending_users', 'id', 'UID');
-                } catch (idErr) {
-                    return sendResponse(res, 500, false, 'Could not generate a pending user id');
-                }
+                if (err) return sendResponse(res, 500, false, 'Password hashing failed');
 
-                const insertPendingSql =
-                    'INSERT INTO pending_users (id, username, email, password, verification_code, expires_at) VALUES (?, ?, ?, ?, ?, ?)';
+                const code = generateCode();
+                const now = new Date();
+                const expiresAt = new Date(now.getTime() + CODE_EXPIRY_MS);
 
-                conn.query(insertPendingSql, [pendingId, username, email, hashedPassword, code, expiresAt], (err) => {
+                conn.query('DELETE FROM pending_users WHERE email = ?', [email], async () => {
 
-                    if (err) return sendResponse(res, 500, false, 'Insert failed');
+                    let pendingId;
+                    try {
+                        pendingId = await generateUniqueWalletId(conn, 'pending_users', 'id', 'UID');
+                    } catch (idErr) {
+                        return sendResponse(res, 500, false, 'Could not generate a pending user id');
+                    }
 
-                    sendVerificationEmail(email, code)
-                        .then(() => sendResponse(res, 201, true, 'Verification code sent!', { email }))
-                        .catch(() => sendResponse(res, 500, false, 'Email sending failed'));
+                    const insertPendingSql =
+                        `INSERT INTO pending_users
+                            (id, username, email, password, verification_code, expires_at, attempts, locked_until, last_sent_at, resend_count)
+                         VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, 0)`;
+
+                    conn.query(insertPendingSql, [pendingId, username, email, hashedPassword, code, expiresAt, now], (err) => {
+
+                        if (err) return sendResponse(res, 500, false, 'Insert failed');
+
+                        // Answer first, send after. The user is already on the verify page.
+                        sendResponse(res, 201, true, 'Account created. Check your email for the code.', { email });
+
+                        sendVerificationEmail(email, code)
+                            .catch((mailErr) => console.error('⚠️ Verification email failed for', email, mailErr));
+                    });
                 });
             });
         });
+    });
+});
+
+// ================= RESEND CODE =================
+router.post('/resend-code', (req, res) => {
+
+    if (!allow('resend:' + req.ip, 10, 15 * 60 * 1000)) return tooMany(res, 900);
+
+    const email = req.body.email?.trim();
+    if (!email) return sendResponse(res, 400, false, 'Email required');
+
+    conn.query('SELECT * FROM pending_users WHERE email = ?', [email], (err, rows) => {
+
+        if (err) return sendResponse(res, 500, false, 'Database error');
+        if (!rows.length) return sendResponse(res, 404, false, 'No pending signup found. Please register again.');
+
+        const p = rows[0];
+
+        if (p.locked_until && new Date(p.locked_until).getTime() > Date.now())
+            return tooMany(res, (new Date(p.locked_until).getTime() - Date.now()) / 1000, 'Too many wrong codes. Try again later.');
+
+        const wait = RESEND_COOLDOWN - (Date.now() - new Date(p.last_sent_at || 0).getTime());
+        if (wait > 0) return tooMany(res, wait / 1000, 'Please wait before requesting another code.');
+
+        if (p.resend_count >= MAX_RESENDS)
+            return sendResponse(res, 429, false, 'Resend limit reached. Contact support or register again later.');
+
+        const code = generateCode();
+        const now = new Date();
+
+        // New code replaces the old one, and the wrong-attempt counter starts fresh
+        conn.query(
+            `UPDATE pending_users
+                SET verification_code = ?, expires_at = ?, attempts = 0, locked_until = NULL,
+                    last_sent_at = ?, resend_count = resend_count + 1
+              WHERE email = ?`,
+            [code, new Date(now.getTime() + CODE_EXPIRY_MS), now, email],
+            (err) => {
+                if (err) return sendResponse(res, 500, false, 'Could not resend the code');
+
+                sendResponse(res, 200, true, 'New code sent.');
+
+                sendVerificationEmail(email, code)
+                    .catch((mailErr) => console.error('⚠️ Resend email failed for', email, mailErr));
+            }
+        );
     });
 });
 
@@ -209,14 +234,9 @@ router.get('/verify-email', (req, res) => {
 });
 
 // ================= VERIFY EMAIL =================
-// Flow: 1) users row created  2) accounts row created (account_number is
-// now a random ACC-123-XYZ-456 id, not derived from userId)  3) spot +
-// futures wallets created (all SQL, all in ONE transaction, on ONE
-// dedicated connection)  4) transaction committed  5) ONLY THEN, once
-// everything on the SQL side is guaranteed to exist, do we create the
-// Mongo SocialProfile. Nothing on the Mongo side ever runs before the
-// SQL commit succeeds.
 router.post('/verify-email', async (req, res) => {
+
+    if (!allow('verify:' + req.ip, 30, 15 * 60 * 1000)) return tooMany(res, 900);
 
     const email = req.body.email?.trim();
     const code = req.body.code?.trim();
@@ -224,35 +244,44 @@ router.post('/verify-email', async (req, res) => {
     if (!email || !code)
         return sendResponse(res, 400, false, 'Email and code required');
 
-    // Lookup + validation of the pending row doesn't need a transaction —
-    // plain pool.query is fine here, same as before.
     let pending;
     try {
         const result = await new Promise((resolve, reject) => {
-            conn.query('SELECT * FROM pending_users WHERE email = ?', [email], (err, result) => {
-                if (err) return reject(err);
-                resolve(result);
-            });
+            conn.query('SELECT * FROM pending_users WHERE email = ?', [email], (err, result) => (err ? reject(err) : resolve(result)));
         });
-
         if (!result.length)
             return sendResponse(res, 404, false, 'No pending user found');
-
         pending = result[0];
     } catch (err) {
         return sendResponse(res, 500, false, 'Database error');
     }
 
-    if (new Date(pending.expires_at).getTime() < Date.now()) {
-        conn.query('DELETE FROM pending_users WHERE email = ?', [email]);
-        return sendResponse(res, 400, false, 'Code expired');
+    // Locked out after too many wrong codes
+    if (pending.locked_until && new Date(pending.locked_until).getTime() > Date.now())
+        return tooMany(res, (new Date(pending.locked_until).getTime() - Date.now()) / 1000, 'Too many wrong codes. Try again later.');
+
+    if (new Date(pending.expires_at).getTime() < Date.now())
+        return sendResponse(res, 400, false, 'Code expired. Request a new one.');
+
+    // Constant-time comparison
+    const a = Buffer.from(String(pending.verification_code));
+    const b = Buffer.from(code);
+    const match = a.length === b.length && crypto.timingSafeEqual(a, b);
+
+    if (!match) {
+        const attempts = (pending.attempts || 0) + 1;
+
+        if (attempts >= MAX_TRIES) {
+            const lockedUntil = new Date(Date.now() + LOCK_MS);
+            conn.query('UPDATE pending_users SET attempts = 0, locked_until = ? WHERE email = ?', [lockedUntil, email]);
+            return tooMany(res, LOCK_MS / 1000, 'Too many wrong codes. Try again in 5 minutes.');
+        }
+
+        conn.query('UPDATE pending_users SET attempts = ? WHERE email = ?', [attempts, email]);
+        return sendResponse(res, 400, false, 'That code is wrong.', { attemptsLeft: MAX_TRIES - attempts });
     }
 
-    if (String(pending.verification_code) !== code)
-        return sendResponse(res, 400, false, 'Invalid code');
-
-    // Everything from here on is one real transaction — needs a single
-    // dedicated connection checked out of the pool, not the pool itself.
+    // ---- Code is correct: one real transaction on one dedicated connection ----
     let connection;
     try {
         connection = await getConnection();
@@ -263,61 +292,32 @@ router.post('/verify-email', async (req, res) => {
     try {
         await beginTransaction(connection);
 
-        // users.id has no AUTO_INCREMENT anymore — generate it up front,
-        // on the same transactional connection, so it's collision-checked
-        // consistently with everything else in this transaction.
         const userId = await generateUniqueWalletId(connection, 'users', 'id', 'UID');
 
-        await query(
-            connection,
+        await query(connection,
             'INSERT INTO users (id, username, email, password) VALUES (?, ?, ?, ?)',
-            [userId, pending.username, pending.email, pending.password]
-        );
+            [userId, pending.username, pending.email, pending.password]);
 
-        // account_number is now a random ACC-123-XYZ-456 id instead of
-        // 'ACC' + padded userId — generated + collision-checked on the
-        // same transactional connection so it's safe under concurrent
-        // signups.
-        const accountNumber = await generateUniqueWalletId(
-            connection,
-            'accounts',
-            'account_number',
-            'ACC'
-        );
+        const accountNumber = await generateUniqueWalletId(connection, 'accounts', 'account_number', 'ACC');
 
-        await query(
-            connection,
+        await query(connection,
             'INSERT INTO accounts (user_id, account_number, balance, status) VALUES (?, ?, ?, ?)',
-            [userId, accountNumber, 0, 'ACTIVE']
-        );
+            [userId, accountNumber, 0, 'ACTIVE']);
 
-        // Create Spot & Futures wallets — on the SAME transactional
-        // connection, so a failure here rolls back the user/account
-        // inserts above too. createUserWallets must generate its own
-        // SP-/FT- prefixed wallet_id internally now (see note above).
         const wallets = await createUserWalletsAsync(connection, userId);
 
-        // Create default USDT holding for the Spot wallet.
-        // spot_holdings.holding_id is app-generated (HLD-###-AAA-###) now,
-        // not AUTO_INCREMENT — generate it up front on this same
-        // transactional connection before inserting.
         const holdingId = await generateUniqueWalletId(connection, 'spot_holdings', 'holding_id', 'HLD');
 
-        await query(
-            connection,
+        await query(connection,
             `INSERT INTO spot_holdings
                 (holding_id, wallet_id, symbol, available_quantity, locked_quantity, average_buy_price, total_cost)
              VALUES (?, ?, 'USDT', 0.00, 0.00, 1.00, 0.00)`,
-            [holdingId, wallets.spotWalletId]
-        );
+            [holdingId, wallets.spotWalletId]);
 
-        // Remove pending user
         await query(connection, 'DELETE FROM pending_users WHERE email = ?', [email]);
 
         await commit(connection);
 
-        // Create MongoDB social profile — only AFTER the SQL transaction
-        // has committed successfully.
         try {
             await ensureSocialProfile(userId, pending.username, pending.email);
         } catch (profileErr) {
@@ -329,21 +329,10 @@ router.post('/verify-email', async (req, res) => {
             jwtSecret,
             { expiresIn: '3d' }
         );
-
         setAuthCookie(res, token);
 
-        return sendResponse(
-            res,
-            200,
-            true,
-            'Email verified and account created successfully!',
-            {
-                userId,
-                accountNumber,
-                wallets,
-                redirectTo: '/dashboard'
-            }
-        );
+        return sendResponse(res, 200, true, 'Email verified and account created successfully!',
+            { userId, accountNumber, wallets, redirectTo: '/dashboard' });
     } catch (err) {
         console.error('⚠️ verify-email transaction failed:', err);
         await rollback(connection);
@@ -360,6 +349,9 @@ router.get('/login', (req, res) => {
 
 // ================= LOGIN USER =================
 router.post('/login', (req, res) => {
+
+    // Slows down password guessing from one IP
+    if (!allow('login:' + req.ip, 20, 15 * 60 * 1000)) return tooMany(res, 900, 'Too many login attempts. Try again later.');
 
     const email    = req.body.email?.trim();
     const password = req.body.password?.trim();
@@ -386,8 +378,6 @@ router.post('/login', (req, res) => {
             );
 
             setAuthCookie(res, token);
-
-            // ✅ Redirect to dashboard after login
             return sendResponse(res, 200, true, 'Login successful', { redirectTo: '/dashboard' });
         });
     });
@@ -398,7 +388,7 @@ router.get('/dashboard', verifyToken, (req, res) => {
     res.sendFile(path.join(__dirname, '../Frontend/dashboard.html'));
 });
 
-// ================= DASHBOARD API (includes account data + social profile) =================
+// ================= DASHBOARD API =================
 router.get('/api/dashboard', verifyToken, (req, res) => {
 
     const userId = req.user.id;
@@ -417,10 +407,6 @@ router.get('/api/dashboard', verifyToken, (req, res) => {
 
             const row = result[0];
 
-            // Self-healing: covers accounts created before the SocialProfile
-            // hook existed, or the rare case where the upsert in verify-email
-            // failed. This keeps SQL and Mongo eventually consistent without
-            // needing a distributed transaction between the two databases.
             let socialProfile = null;
             try {
                 socialProfile = await ensureSocialProfile(row.id, row.username, row.email);
@@ -429,12 +415,7 @@ router.get('/api/dashboard', verifyToken, (req, res) => {
             }
 
             return sendResponse(res, 200, true, 'Welcome', {
-                user: {
-                    id:         row.id,
-                    username:   row.username,
-                    email:      row.email,
-                    created_at: row.created_at
-                },
+                user: { id: row.id, username: row.username, email: row.email, created_at: row.created_at },
                 account: {
                     user_id:        row.user_id,
                     account_number: row.account_number,
@@ -447,44 +428,101 @@ router.get('/api/dashboard', verifyToken, (req, res) => {
     );
 });
 
+// ================= TOTAL VALUATION (Funding + Spot + Futures) =================
+// Same three APIs, and the same field for each, that the Profile page uses for "Portfolio division".
+const WALLET_SOURCES = [
+    { key: 'funding', path: '/api/wallets/funding', pick: d => d.totalValue },
+    { key: 'spot',    path: '/api/wallets/spot',    pick: d => d.totalValue },
+    { key: 'futures', path: '/api/wallets/futures', pick: d => d.walletBalance },
+];
+const round2 = n => Math.round(n * 100) / 100;
+const money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function poolQuery(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        conn.query(sql, params, (err, result) => (err ? reject(err) : resolve(result)));
+    });
+}
+
+async function fetchWalletValue(src, cookie) {
+    const r = await fetch(INTERNAL_BASE + src.path, { headers: { cookie }, signal: AbortSignal.timeout(5000) });
+    if (r.status === 404) return 0;                       // no wallet yet = 0, same as the Profile page
+    const body = await r.json();
+    if (!r.ok || !body.success) throw new Error(src.key + ' wallet lookup failed (' + r.status + ')');
+    return Math.max(0, Number(src.pick(body.data)) || 0);
+}
+
+// Throws if ANY wallet cannot be read. Callers must fail closed: a missing wallet must never
+// be treated as "balance is low".
+async function getTotalValuation(cookie) {
+    const [funding, spot, futures] = await Promise.all(WALLET_SOURCES.map(s => fetchWalletValue(s, cookie)));
+    return { funding: round2(funding), spot: round2(spot), futures: round2(futures), total: round2(funding + spot + futures) };
+}
+
+// ================= VALUATION API =================
+router.get('/api/valuation', verifyToken, async (req, res) => {
+
+    if (!allow('val:' + req.ip, 90, 60 * 1000)) return tooMany(res, 60);
+
+    try {
+        const v = await getTotalValuation(req.headers.cookie || '');
+        return sendResponse(res, 200, true, 'Valuation', {
+            ...v,
+            demoThreshold: DEMO_THRESHOLD,
+            demoEligible: v.total < DEMO_THRESHOLD,
+        });
+    } catch (err) {
+        console.error('valuation error:', err.message);
+        return sendResponse(res, 503, false, 'Could not calculate your total valuation right now.');
+    }
+});
+
 // ================= DEMO FUNDS =================
 // POST /api/demo-funds
-// Only granted when balance is exactly 0 (first-time request)
-router.post('/api/demo-funds', verifyToken, (req, res) => {
+// Granted whenever the user's TOTAL valuation (Funding + Spot + Futures) is below DEMO_THRESHOLD.
+// The amount is credited to the funding account (accounts.balance).
+const demoInFlight = new Set();   // blocks double-clicks / parallel requests from the same user
+
+router.post('/api/demo-funds', verifyToken, async (req, res) => {
 
     const userId = req.user.id;
 
-    conn.query(
-        'SELECT balance FROM accounts WHERE user_id = ?',
-        [userId],
-        (err, result) => {
+    if (!allow('demo:' + req.ip, 20, 15 * 60 * 1000)) return tooMany(res, 900);
+    if (demoInFlight.has(userId)) return sendResponse(res, 429, false, 'Your request is already being processed.');
+    demoInFlight.add(userId);
 
-            if (err)            return sendResponse(res, 500, false, 'Database error');
-            if (!result.length) return sendResponse(res, 404, false, 'Account not found');
-
-            const currentBalance = parseFloat(result[0].balance);
-
-            if (currentBalance > 0) {
-                return sendResponse(res, 400, false,
-                    'Demo funds already received. Balance must be $0.00 to request again.'
-                );
-            }
-
-            conn.query(
-                'UPDATE accounts SET balance = ? WHERE user_id = ?',
-                [DEMO_AMOUNT, userId],
-                (updateErr) => {
-
-                    if (updateErr) return sendResponse(res, 500, false, 'Failed to credit demo funds');
-
-                    return sendResponse(res, 200, true, 'Demo funds credited successfully!', {
-                        credited:   DEMO_AMOUNT,
-                        newBalance: DEMO_AMOUNT
-                    });
-                }
-            );
+    try {
+        let v;
+        try {
+            v = await getTotalValuation(req.headers.cookie || '');
+        } catch (err) {
+            console.error('demo-funds valuation error:', err.message);
+            return sendResponse(res, 503, false, 'Could not verify your total balance. Please try again.');
         }
-    );
+
+        if (v.total >= DEMO_THRESHOLD) {
+            return sendResponse(res, 400, false,
+                `Demo funds are available when your total balance is below ${money(DEMO_THRESHOLD)}. Your total is ${money(v.total)}.`,
+                { total: v.total, threshold: DEMO_THRESHOLD });
+        }
+
+        const result = await poolQuery('UPDATE accounts SET balance = balance + ? WHERE user_id = ?', [DEMO_AMOUNT, userId]);
+        if (!result.affectedRows) return sendResponse(res, 404, false, 'Account not found');
+
+        const rows = await poolQuery('SELECT balance FROM accounts WHERE user_id = ?', [userId]);
+
+        return sendResponse(res, 200, true, 'Demo funds credited successfully!', {
+            credited:   DEMO_AMOUNT,
+            newBalance: parseFloat(rows[0]?.balance || 0),
+            totalBefore: v.total,
+            newTotal:    round2(v.total + DEMO_AMOUNT),
+        });
+    } catch (err) {
+        console.error('demo-funds error:', err);
+        return sendResponse(res, 500, false, 'Failed to credit demo funds');
+    } finally {
+        demoInFlight.delete(userId);
+    }
 });
 
 // ================= LOGOUT =================
