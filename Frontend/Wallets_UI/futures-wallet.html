@@ -1,1112 +1,358 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Futures Wallet — cordEX</title>
-  <style>
-    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
-
-    :root {
-      --bg:        #000000;
-      --surface:   #0a0a0a;
-      --surface2:  #111111;
-      --surface3:  #161616;
-      --border:    #1a1a1a;
-      --border2:   #222222;
-      --text:      #ffffff;
-      --text-2:    #888888;
-      --text-3:    #444444;
-      --blue:      #3b82f6;
-      --blue-dim:  rgba(59,130,246,0.12);
-      --green:     #22c55e;
-      --green-dim: rgba(34,197,94,0.12);
-      --red:       #ef4444;
-      --red-dim:   rgba(239,68,68,0.12);
-      --sidebar-w: 220px;
-    }
-
-    html { scroll-behavior: smooth; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-    }
-
-    /* ── Topnav (shared with dashboard) ── */
-    .topnav {
-      height: 60px;
-      background: rgba(0,0,0,0.9);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      padding: 0 24px;
-      gap: 16px;
-      position: sticky;
-      top: 0;
-      z-index: 200;
-      backdrop-filter: blur(12px);
-    }
-    .topnav-logo {
-      font-size: 1.15rem;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      background: linear-gradient(90deg,#fff 0%,#93c5fd 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      text-decoration: none;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-shrink: 0;
-      width: var(--sidebar-w);
-    }
-    .topnav-logo-dot {
-      width: 7px; height: 7px;
-      background: var(--blue);
-      border-radius: 50%;
-      -webkit-text-fill-color: initial;
-      flex-shrink: 0;
-      animation: pdot 2s infinite;
-    }
-    @keyframes pdot {
-      0%,100%{opacity:1;transform:scale(1)}
-      50%{opacity:.4;transform:scale(.7)}
-    }
-    .topnav-right {
-      margin-left: auto;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .nav-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 7px;
-      font-size: .82rem;
-      font-weight: 600;
-      text-decoration: none;
-      border: 1px solid var(--border2);
-      color: var(--text-2);
-      background: transparent;
-      cursor: pointer;
-      transition: all .18s;
-    }
-    .nav-pill:hover { color:#fff; border-color:#444; background: var(--surface2); }
-    .nav-pill.blue { background: var(--blue); border-color: var(--blue); color:#fff; }
-    .nav-pill.blue:hover { opacity:.88; }
-    .avatar {
-      width: 34px; height: 34px;
-      border-radius: 50%;
-      background: linear-gradient(135deg,#3b82f6,#1d4ed8);
-      display: flex; align-items: center; justify-content: center;
-      font-size: .78rem; font-weight: 700; color:#fff;
-      cursor: pointer; flex-shrink: 0;
-      border: 2px solid var(--border2);
-      overflow: hidden;
-    }
-    .avatar img { width:100%; height:100%; object-fit:cover; }
-
-    /* ── Layout ── */
-    .layout { display: flex; flex: 1; }
-
-    /* ── Sidebar (shared with dashboard) ── */
-    .sidebar {
-      width: var(--sidebar-w);
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      padding: 16px 0;
-      position: sticky;
-      top: 60px;
-      height: calc(100vh - 60px);
-      overflow-y: auto;
-      flex-shrink: 0;
-    }
-    .sidebar-section { padding: 0 10px; margin-bottom: 8px; }
-    .sidebar-label {
-      font-size: .67rem; font-weight: 700; letter-spacing: .1em;
-      text-transform: uppercase; color: var(--text-3);
-      padding: 0 10px; margin-bottom: 6px;
-    }
-    .sidebar-link {
-      display: flex; align-items: center; gap: 10px;
-      padding: 9px 12px; border-radius: 7px;
-      font-size: .85rem; font-weight: 500;
-      color: var(--text-2); text-decoration: none;
-      transition: all .15s; cursor: pointer;
-      border: none; background: none; width: 100%; text-align: left;
-    }
-    .sidebar-link:hover { background: var(--surface2); color: #fff; }
-    .sidebar-link.active { background: var(--blue-dim); color: var(--blue); }
-    .sidebar-link .icon { font-size: 1rem; width: 20px; text-align: center; flex-shrink: 0; }
-    .sidebar-divider { border: none; border-top: 1px solid var(--border); margin: 8px 10px; }
-    .sidebar-logout { margin-top: auto; padding: 0 10px 8px; }
-
-    /* ── Main ── */
-    .main { flex: 1; overflow-x: hidden; }
-    .panel { padding: 28px 32px; }
-    .page-title { font-size: 1.4rem; font-weight: 700; letter-spacing: -.5px; color: #fff; margin-bottom: 4px; }
-    .page-sub { font-size: .83rem; color: var(--text-2); margin-bottom: 22px; display:flex; align-items:center; gap:8px; }
-
-    /* ── Wallet sub-tabs ── */
-    .wallet-tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
-    .wallet-tab {
-      padding: 10px 18px; font-size: .84rem; font-weight: 600;
-      color: var(--text-2); text-decoration: none; border-radius: 7px 7px 0 0;
-      border: 1px solid transparent; border-bottom: none;
-      transition: all .15s; position: relative; top: 1px;
-    }
-    .wallet-tab:hover { color: #fff; }
-    .wallet-tab.active {
-      color: var(--blue); background: var(--surface);
-      border-color: var(--border); border-bottom: 1px solid var(--surface);
-    }
-
-    /* ── Balance card ── */
-    .balance-card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 12px; padding: 24px 28px; margin-bottom: 24px;
-      display: flex; align-items: center; gap: 32px;
-      position: relative; overflow: hidden; flex-wrap: wrap;
-    }
-    .balance-card::before {
-      content:''; position:absolute; top:-40px; left:-40px;
-      width:220px; height:220px;
-      background: radial-gradient(circle, rgba(59,130,246,.07) 0%, transparent 70%);
-      pointer-events: none;
-    }
-    .balance-main { flex: 1; min-width: 200px; }
-    .balance-label { font-size: .72rem; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
-    .balance-value {
-      font-size: 2.2rem; font-weight: 800; letter-spacing: -1px;
-      background: linear-gradient(90deg,#fff 0%,#93c5fd 80%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .balance-account { font-size: .78rem; color: var(--text-3); margin-top: 4px; }
-    .balance-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .btn-sm {
-      padding: 8px 16px; border-radius: 7px; font-size: .8rem; font-weight: 600;
-      cursor: pointer; text-decoration: none; border: none; transition: all .15s;
-      display: inline-flex; align-items: center; gap: 5px;
-    }
-    .btn-sm.primary { background: var(--blue); color:#fff; }
-    .btn-sm.primary:hover { opacity:.88; }
-    .btn-sm.ghost { background: var(--surface2); border: 1px solid var(--border2); color: var(--text-2); }
-    .btn-sm.ghost:hover { color:#fff; border-color:#444; }
-    .badge-active { background:rgba(34,197,94,.12); color:var(--green); font-size:.7rem; font-weight:700; padding:2px 8px; border-radius:100px; border:1px solid rgba(34,197,94,.2); }
-
-    /* Live/stale indicator — same pattern as futures_trade.html, so the
-       two pages read consistently: a live-ticked number vs. the DB-only
-       fallback getMergedFuturesWallet() returns before the first tick. */
-    .live-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--green); animation: pdot 2s infinite; }
-    .live-dot.stale { background:var(--text-3); animation:none; }
-
-    /* ── Section head ── */
-    .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; margin-top: 28px; }
-    .sec-head h3 { font-size: .95rem; font-weight: 700; }
-
-    /* ── Content tabs (Positions / History) ── */
-    .content-tabs {
-      display: flex; gap: 6px; margin-top: 28px; margin-bottom: 16px;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 4px;
-    }
-    .content-tab {
-      flex: 1; padding: 9px 14px; border-radius: 7px;
-      font-size: .82rem; font-weight: 600; color: var(--text-2);
-      background: transparent; border: none; cursor: pointer;
-      transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 6px;
-    }
-    .content-tab:hover { color: #fff; background: var(--surface2); }
-    .content-tab.active { background: var(--surface3); color: var(--blue); }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-    .history-scroll { max-height: 640px; overflow-y: auto; }
-    .hist-load-more { text-align:center; padding: 16px; color: var(--text-3); font-size:.78rem; }
-
-    /* ── Card containers (Positions / History) ──────────────────────
-       Replaces the old <table> rendering with the same stacked-card
-       format used on futures_trade.html, so the two pages match. */
-    .cards-wrap {
-      border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
-      background: var(--surface); padding: 4px 0;
-    }
-
-    .up { color: var(--green); } .down { color: var(--red); }
-
-    .empty-state { text-align:center; padding: 46px 20px; color: var(--text-3); }
-    .empty-state .icon { font-size: 1.8rem; margin-bottom: 10px; }
-    .empty-state p { font-size: .84rem; }
-
-    .spinner-inline {
-      display:inline-block; width:14px; height:14px;
-      border:2px solid var(--border2); border-top-color: var(--blue);
-      border-radius:50%; animation: spin .7s linear infinite;
-      vertical-align:middle; margin-right:6px;
-    }
-    @keyframes spin { to { transform:rotate(360deg); } }
-
-    /* ── Position cards (same format as futures_trade.html) ─────────── */
-    .pos-card {
-      border: 1px solid var(--border2);
-      border-radius: 10px;
-      background: var(--surface2);
-      padding: 14px 16px;
-      margin: 10px 12px;
-    }
-    .pos-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-    .pos-card-symbol { font-size: .92rem; font-weight: 700; }
-    .pos-card-badge {
-      font-size: .66rem; font-weight: 700; padding: 2px 7px; border-radius: 5px;
-      background: var(--surface3); border: 1px solid var(--border2); color: var(--text-2);
-    }
-    .pos-card-badge.long { color: var(--green); border-color: rgba(34,197,94,.35); }
-    .pos-card-badge.short { color: var(--red); border-color: rgba(239,68,68,.35); }
-
-    .pos-card-pnl-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 14px; }
-    .pos-card-pnl-label { font-size: .68rem; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
-    .pos-card-pnl-value { font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .pos-card-roe { text-align: right; }
-    .pos-card-roe-value { font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-
-    .pos-card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-    .pos-card-cell label { display: block; font-size: .64rem; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
-    .pos-card-cell span { font-size: .82rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; }
-
-    .pos-card-btns { display: flex; gap: 8px; }
-    .pos-card-btn {
-      flex: 1; padding: 8px 6px; font-size: .74rem; font-weight: 700; border-radius: 7px; cursor: pointer;
-      border: 1px solid var(--border2); background: var(--surface3); color: var(--text-2); transition: .15s;
-    }
-    .pos-card-btn:hover { color: #fff; border-color: #444; }
-    .pos-card-btn.danger { background: var(--red-dim); border-color: rgba(239,68,68,.35); color: var(--red); }
-    .pos-card-btn.danger:hover { background: rgba(239,68,68,.18); }
-
-    /* ── History cards (same format as futures_trade.html) ──────────── */
-    .hist-card { border:1px solid var(--border2); border-radius:10px; background:var(--surface2); padding:14px 16px; margin:10px 12px; }
-    .hist-card-head { display:flex; align-items:center; gap:7px; margin-bottom:12px; flex-wrap:wrap; }
-    .hist-card-icon { width:20px; height:20px; border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:.68rem; font-weight:800; color:#fff; flex-shrink:0; }
-    .hist-card-icon.long { background:var(--green); }
-    .hist-card-icon.short { background:var(--red); }
-    .hist-card-symbol { font-size:.86rem; font-weight:700; }
-    .hist-card-badge { font-size:.64rem; font-weight:700; padding:2px 7px; border-radius:5px; background:var(--surface3); border:1px solid var(--border2); color:var(--text-2); }
-    .hist-card-badge.liq { color:#f59e0b; border-color:rgba(245,158,11,.35); background:rgba(245,158,11,.1); }
-    .hist-card-status { margin-left:auto; font-size:.72rem; color:var(--text-3); }
-    .hist-card-grid { display:grid; grid-template-columns: repeat(3,1fr); gap:12px 14px; margin-bottom:12px; }
-    .hist-card-cell label { display:block; font-size:.62rem; color:var(--text-3); text-transform:uppercase; letter-spacing:.05em; margin-bottom:3px; }
-    .hist-card-cell span { font-size:.8rem; font-weight:600; font-variant-numeric:tabular-nums; color:#fff; }
-    .hist-card-cell span.up { color:var(--green); }
-    .hist-card-cell span.down { color:var(--red); }
-    .hist-card-foot { display:flex; justify-content:space-between; gap:12px; font-size:.7rem; color:var(--text-3); padding-top:10px; border-top:1px solid var(--border); flex-wrap:wrap; }
-
-    /* ── Modal (Internal Transfer) ── */
-    .modal-overlay {
-      display:none; position:fixed; inset:0; background:rgba(0,0,0,.6);
-      z-index:500; align-items:center; justify-content:center; padding:20px;
-    }
-    .modal-overlay.open { display:flex; }
-    .modal-card {
-      width:100%; max-width:420px; background:var(--surface); border:1px solid var(--border);
-      border-radius:12px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.6);
-    }
-    .modal-header {
-      display:flex; align-items:center; justify-content:space-between;
-      padding:16px 20px; border-bottom:1px solid var(--border);
-    }
-    .modal-header h3 { font-size:1rem; font-weight:700; }
-    .modal-close { background:none; border:none; color:var(--text-2); font-size:1.1rem; cursor:pointer; }
-    .modal-close:hover { color:#fff; }
-    .modal-body { padding:20px; }
-
-    /* ── Forms (used inside the transfer modal) ── */
-    .form-group { margin-bottom:16px; }
-    .form-group label { display:block; font-size:.78rem; color:var(--text-2); margin-bottom:6px; font-weight:500; }
-    .form-input {
-      width:100%; background: var(--surface2); border: 1px solid var(--border2);
-      border-radius:7px; color: var(--text); font-size:.88rem;
-      padding: 10px 13px; outline:none; transition: border-color .2s;
-    }
-    .form-input:focus { border-color:#444; }
-    .form-input:disabled { color: var(--text-3); cursor:not-allowed; }
-    .form-input::placeholder { color:var(--text-3); }
-    .form-note { font-size:.73rem; color:var(--text-3); margin-top:5px; }
-    .form-submit {
-      width:100%; padding:11px; background: var(--blue); color:#fff;
-      border:none; border-radius:7px; font-size:.9rem; font-weight:600;
-      cursor:pointer; transition:.15s; margin-top:4px;
-    }
-    .form-submit:hover { opacity:.88; }
-    .form-submit:disabled { opacity:.4; cursor:not-allowed; }
-    .msg-box { padding:10px 13px; border-radius:7px; font-size:.82rem; margin-top:12px; }
-    .msg-box.success { background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.2); color:var(--green); }
-    .msg-box.error   { background:rgba(239,68,68,.1);  border:1px solid rgba(239,68,68,.2);  color:var(--red); }
-
-    footer {
-      border-top: 1px solid var(--border); background: var(--surface);
-      padding: 18px 32px; display: flex; align-items: center;
-      justify-content: space-between; flex-wrap: wrap; gap: 10px;
-      margin-left: var(--sidebar-w);
-    }
-    footer p { font-size:.75rem; color:var(--text-3); }
-    .footer-links { display:flex; gap:16px; }
-    .footer-links a { font-size:.75rem; color:var(--text-3); text-decoration:none; transition:color .15s; }
-    .footer-links a:hover { color:var(--text-2); }
-
-    ::-webkit-scrollbar { width:5px; }
-    ::-webkit-scrollbar-track { background:transparent; }
-    ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:99px; }
-    .fade-in { animation: fadeIn .35s ease forwards; }
-    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
-
-    @media(max-width:768px) {
-      :root { --sidebar-w: 0px; }
-      .sidebar { display:none; }
-      footer { margin-left:0; }
-      .panel { padding:20px 16px; }
-    }
-  </style>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="theme-color" content="#040505"/>
+<title>Futures Wallet — cordEX</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#040505;--s2:#101313;--b:#1a1f1e;--b2:#283030;--t2:#9ba5a2;--t3:#636e6b;--g:#19d98b;--up:#19d98b;--down:#ff4d5e;--amb:#f5a524;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ease:cubic-bezier(.22,1,.36,1);--sw:250px}
+html{scroll-behavior:smooth}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:#fff;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;padding-left:var(--sw)}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/26px 26px;pointer-events:none}
+button,input,select{font-family:inherit}a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.up{color:var(--up)}.down{color:var(--down)}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;transition:transform .4s var(--ease)}
+.side{position:fixed;left:0;top:0;bottom:0;width:var(--sw);border-right:1px solid var(--b);background:var(--bg);z-index:250;display:flex;flex-direction:column;padding:22px 14px;overflow-y:auto;transition:transform .45s var(--ease)}
+.logo{font-size:1.25rem;font-weight:500;letter-spacing:-.4px;display:inline-flex;align-items:center;gap:9px;padding:0 10px 22px}.logo svg{width:26px;height:26px}.logo b{font-weight:800;color:var(--g)}
+.nav{position:relative;display:flex;flex-direction:column;flex:1}
+.sbind{position:absolute;left:0;top:0;width:100%;height:42px;border-radius:10px;background:rgba(255,255,255,.05);border-left:2px solid var(--g);transition:transform .5s var(--ease);pointer-events:none;opacity:0}
+.gl{font:600 .68rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--t3);padding:18px 14px 6px}
+.sl{position:relative;display:flex;align-items:center;gap:13px;height:42px;padding:0 14px;color:var(--t2);font-size:.9rem;font-weight:500;transition:color .25s}
+.sl:hover,.sl.on{color:#fff}.sl:hover .ic{transform:translateX(3px)}.sl.on .ic{color:var(--g)}.sl.out{margin-top:auto}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);opacity:0;pointer-events:none;transition:opacity .35s;z-index:240}
+.bar{position:sticky;top:0;z-index:200;height:68px;padding:0 32px;display:flex;align-items:center;gap:14px;background:rgba(4,5,5,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
+.bar h1{font-size:1.2rem;font-weight:700;letter-spacing:-.03em}
+.live{margin-left:auto;font:600 .68rem var(--mono);letter-spacing:.08em;color:var(--g);border:1px solid rgba(25,217,139,.3);padding:5px 11px;border-radius:100px;display:flex;align-items:center;gap:7px}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--g);animation:pd 1.6s infinite}
+.live.off{color:var(--t3);border-color:var(--b2)}.live.off i{background:var(--t3);animation:none}
+@keyframes pd{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.av{width:40px;height:40px;border-radius:50%;background:var(--g);color:#02150d;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.8rem;overflow:hidden;flex-shrink:0;transition:box-shadow .25s}
+.av:hover{box-shadow:0 0 0 3px rgba(25,217,139,.3)}.av img{width:100%;height:100%;object-fit:cover}
+.burger{display:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--b2);background:none;color:#fff;cursor:pointer;align-items:center;justify-content:center}
+main{max-width:1120px;margin:0 auto;padding:28px 32px 60px}
+.st{animation:up .7s var(--ease) both;animation-delay:calc(var(--i,0)*80ms)}
+@keyframes up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:11px 20px;border-radius:100px;font-size:.86rem;font-weight:600;border:1px solid var(--b2);color:#e6ebea;background:transparent;cursor:pointer;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .3s,border-color .2s,background .2s}
+.btn:hover{border-color:#5b6663;background:rgba(255,255,255,.04)}.btn:active{transform:scale(.97)}
+.btn.p{background:var(--g);border-color:var(--g);color:#02150d;font-weight:700}.btn.p:hover{background:#3df0a5;box-shadow:0 8px 36px rgba(25,217,139,.3)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.28);transform:scale(0);animation:rip .6s linear;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+.seg{position:relative;display:flex;border-bottom:1px solid var(--b);margin-bottom:6px;overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}
+.sg{flex:none;background:none;border:0;color:var(--t3);font:600 .82rem var(--mono);padding:12px 18px;cursor:pointer;transition:color .25s}
+.sg:hover,.sg.on{color:#fff}
+.ind{position:absolute;left:0;bottom:0;height:2px;background:var(--g);border-radius:2px;transition:transform .5s var(--ease),width .5s var(--ease)}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;padding:30px 0 34px;border-bottom:1px solid var(--b);flex-wrap:wrap}
+.lab{font-size:.78rem;color:var(--t3);margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.pill{font:600 .64rem var(--mono);letter-spacing:.08em;color:var(--g);border:1px solid rgba(25,217,139,.3);padding:2px 9px;border-radius:100px}.pill.bad{color:var(--down);border-color:rgba(255,77,94,.35)}
+.bv{font-size:clamp(2.8rem,7vw,5rem);font-weight:700;letter-spacing:-.055em;line-height:1;font-variant-numeric:tabular-nums}
+.acct{margin-top:14px;font:500 .8rem var(--mono);color:var(--t2);display:flex;gap:10px;align-items:center}
+.copy{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid var(--b2);color:var(--t2);border-radius:100px;font:600 .7rem var(--mono);padding:4px 11px;cursor:pointer;transition:all .25s}
+.copy:hover{border-color:var(--g);color:#fff}.copy .ic{width:13px;height:13px}.copy.ok{border-color:var(--g);color:var(--g)}
+.acts{display:flex;gap:12px}
+.ab{display:flex;flex-direction:column;align-items:center;gap:9px;background:none;border:0;color:var(--t2);font-size:.76rem;font-weight:600;cursor:pointer;transition:color .25s}
+.ab span{width:56px;height:56px;border-radius:18px;border:1px solid var(--b2);display:grid;place-items:center;transition:border-color .3s,background .3s,transform .4s var(--ease)}
+.ab:hover{color:#fff}.ab:hover span{border-color:var(--g);background:rgba(25,217,139,.07);transform:translateY(-3px)}.ab:hover .ic{transform:scale(1.12)}.ab:active span{transform:scale(.92)}
+.sec{padding:30px 0 6px}
+.cn{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent);display:grid;place-items:center;font:700 .6rem var(--mono);font-style:normal;flex-shrink:0}
+.hh,.hr{display:grid;grid-template-columns:var(--cols);gap:16px;align-items:center}
+.hh{padding:10px 8px;font:600 .68rem var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--t3);border-bottom:1px solid var(--b)}
+.hh>*:not(:first-child),.hr>*:not(:first-child){text-align:right}
+.hr{padding:16px 8px;border-bottom:1px solid var(--b);position:relative;transition:background .25s,padding .4s var(--ease)}
+.hr::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--g);transform:scaleY(0);transition:transform .4s var(--ease)}
+.hr:hover{background:rgba(255,255,255,.03);padding-left:16px}.hr:hover::before{transform:scaleY(1)}
+.cc{display:flex;align-items:center;gap:13px;text-align:left}.n{font-weight:600;font-size:.92rem}.s{font:.7rem var(--mono);color:var(--t3)}
+.num{font-variant-numeric:tabular-nums;font-size:.9rem}.num small{display:block;font:600 .74rem var(--mono);margin-top:3px;color:var(--t3)}
+.m{display:none}
+.empty{padding:46px 10px;text-align:center;color:var(--t2);font-size:.9rem;display:flex;flex-direction:column;align-items:center;gap:14px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--b2);border-top-color:var(--g);border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.dock{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:30px}
+.dk{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:30px;min-height:130px;padding:20px;border:1px solid var(--b2);border-radius:20px;background:none;color:#fff;text-align:left;cursor:pointer;isolation:isolate;transition:border-color .4s,transform .5s var(--ease),color .4s}
+.dk::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--g);transform:translateY(101%);transition:transform .6s var(--ease)}
+.dk:hover{transform:translateY(-4px);border-color:var(--g);color:#02150d}.dk:hover::before{transform:none}.dk:active{transform:scale(.97)}
+.dk .ic{width:28px;height:28px;stroke-width:1.3}.dk b{display:block;font-size:1.05rem;letter-spacing:-.02em}.dk span{font-size:.8rem;color:var(--t3);transition:color .4s}.dk:hover span{color:rgba(2,21,13,.7)}
+.sheet{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.7);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.sheet.open{opacity:1;visibility:visible}
+.card{width:100%;max-width:420px;background:#080b0a;border:1px solid var(--b2);border-radius:22px;padding:20px;transform:translateY(20px) scale(.97);transition:transform .45s var(--ease)}
+.sheet.open .card{transform:none}
+.chd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:1rem}
+.chd button{background:none;border:0;color:var(--t2);cursor:pointer;display:grid}.chd button:hover{color:#fff}
+.route{position:relative;display:grid;gap:10px;margin:18px 0 14px}
+.sw{position:absolute;right:14px;top:50%;margin-top:-18px;width:36px;height:36px;border-radius:50%;border:1px solid var(--b2);background:#080b0a;color:var(--g);cursor:pointer;display:grid;place-items:center;rotate:0deg;transition:rotate .5s var(--ease),border-color .25s;z-index:2}
+.sw:hover{border-color:var(--g)}
+.fg{margin-bottom:14px}.fg label{display:block;font-size:.8rem;color:var(--t2);margin-bottom:7px}
+.in{width:100%;background:var(--s2);border:1px solid var(--b2);border-radius:12px;color:#fff;font-size:.95rem;padding:13px 14px;outline:none;transition:border-color .2s,box-shadow .2s}
+.in:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(25,217,139,.12)}.in::placeholder{color:var(--t3)}
+select.in{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:60px}
+.amt{position:relative}.amt .in{padding-right:64px}
+.max{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--g);font:700 .76rem var(--mono);cursor:pointer}.max:hover{text-decoration:underline}
+.hint{font:.74rem var(--mono);color:var(--t3);margin-top:7px}
+.msg{padding:11px 14px;border-radius:12px;font-size:.84rem;margin-top:14px;animation:up .35s var(--ease)}
+.msg.success{background:rgba(25,217,139,.1);border:1px solid rgba(25,217,139,.25);color:var(--up)}.msg.error{background:rgba(255,77,94,.1);border:1px solid rgba(255,77,94,.25);color:var(--down)}
+.toast{position:fixed;left:50%;bottom:90px;z-index:500;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#101313;border:1px solid var(--b2);padding:12px 18px;border-radius:100px;font-size:.84rem;transition:opacity .3s,transform .5s var(--ease)}.toast.on{opacity:1;transform:translate(-50%,0)}
+.bn{display:none}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--b2);border-radius:99px}
+@media(max-width:860px){
+ body{padding-left:0;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+ .side{transform:translateX(-102%);width:min(290px,84vw);box-shadow:20px 0 60px rgba(0,0,0,.6)}
+ body.mo .side{transform:none}body.mo .overlay{opacity:1;pointer-events:auto}body.mo{overflow:hidden}
+ .burger{display:flex}.bar{padding:0 14px;height:60px}.live{display:none}.bar .av{margin-left:auto}
+ main{padding:6px 14px 30px}.hero{flex-direction:column;align-items:stretch;gap:26px;padding:24px 0 26px}
+ .acts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.ab span{width:100%;height:54px}
+ .hh,.hr{grid-template-columns:var(--colsm);gap:10px}.hr{padding:14px 4px}.dm{display:none}.m{display:block}
+ .dock{grid-template-columns:1fr}.in{font-size:16px}
+ .sheet{align-items:flex-end;padding:0}.card{max-width:none;border-radius:22px 22px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));transform:translateY(100%)}
+ .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
+ .bn{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:220;background:rgba(6,8,8,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--b);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+ .bn a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 0;color:var(--t3);font-size:.64rem;font-weight:600;position:relative;transition:color .25s}
+ .bn .on{color:var(--g)}.bn .on::before{content:'';position:absolute;top:-6px;width:22px;height:2px;background:var(--g);border-radius:0 0 3px 3px}.bn .on .ic{transform:translateY(-2px)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* page: futures */
+.strip{display:grid;grid-template-columns:1fr 1fr 1.4fr;padding:24px 0;border-bottom:1px solid var(--b)}
+.strip>div{padding:0 26px}.strip>div:first-child{padding-left:0}.strip>div+div{border-left:1px solid var(--b)}
+.strip b{font:600 1.3rem var(--mono);font-variant-numeric:tabular-nums}
+.gauge{height:6px;border-radius:6px;background:var(--b);overflow:hidden;margin-top:14px}
+.gauge i{display:block;height:100%;width:0;border-radius:6px;background:var(--g);transition:width .8s var(--ease),background .4s}
+.gauge i.w,.lq i.w{background:var(--amb)}.gauge i.d,.lq i.d{background:var(--down)}
+.pc,.hc{border:1px solid var(--b2);border-radius:20px;padding:20px;margin-top:12px;animation:up .6s var(--ease) both}
+.hc.up{border-left:3px solid var(--up)}.hc.down{border-left:3px solid var(--down)}
+.ph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}.ph b{font-size:1rem;margin-right:4px}
+.tag{font:600 .66rem var(--mono);padding:3px 9px;border-radius:100px;border:1px solid var(--b2);color:var(--t2)}
+.tag.long{color:var(--up);border-color:rgba(25,217,139,.35)}.tag.short{color:var(--down);border-color:rgba(255,77,94,.35)}.tag.liq{color:var(--amb);border-color:rgba(245,165,36,.4)}
+.pp{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px}
+.big{font:700 1.9rem var(--mono);letter-spacing:-.04em;font-variant-numeric:tabular-nums;transition:color .3s}
+.roe{font:600 1.05rem var(--mono);text-align:right;transition:color .3s}
+.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 18px;margin-bottom:18px}
+.gr label{display:block;font-size:.72rem;color:var(--t3);margin-bottom:4px}.gr span{font:600 .86rem var(--mono);font-variant-numeric:tabular-nums}
+.lq{margin-bottom:18px}.lq .t{display:flex;justify-content:space-between;font:.72rem var(--mono);color:var(--t3);margin-bottom:8px}
+.lq .tr{height:4px;border-radius:4px;background:var(--b);overflow:hidden}.lq .tr i{display:block;height:100%;width:0;background:var(--g);transition:width .8s var(--ease),background .4s}
+.cl{width:100%;color:var(--down);border-color:rgba(255,77,94,.35)}.cl:hover{background:rgba(255,77,94,.1);border-color:var(--down)}
+.hf{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font:.72rem var(--mono);color:var(--t3);padding-top:14px;border-top:1px solid var(--b)}
+.pn{display:none}.pn.on{display:block;animation:up .5s var(--ease)}
+@media(max-width:860px){.strip{grid-template-columns:1fr 1fr;row-gap:22px}.strip>div{padding:0 14px}.strip>div:nth-child(3){grid-column:1/-1;border-left:0;padding-left:0}.strip>div:nth-child(2){border-left:1px solid var(--b)}.gr{grid-template-columns:repeat(2,1fr)}.big{font-size:1.6rem}}
+</style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></symbol>
+<symbol id="i-mkt" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 7 8 3 10.5 3S12 7 12 7zM12 7c3 0 4-4 1.5-4S12 7 12 7z"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.5-6 8-6s8 2 8 6"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 .5c0 1.5-2.5 2-2.5 3.5M12 17v.01"/></symbol>
+<symbol id="i-spot" viewBox="0 0 24 24"><path d="M7 4v16M5 8h4v7H5zM17 2v17M15 6h4v8h-4z"/></symbol>
+<symbol id="i-fut" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2zM4 7l12-3v3M16 14h2"/></symbol>
+<symbol id="i-sq" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM8 12a2 2 0 100-4 2 2 0 000 4zM5 16c0-1.5 1.5-2 3-2s3 .5 3 2M14 9h4M14 13h4"/></symbol>
+<symbol id="i-cup" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4v1a3 3 0 004 3M16 6h4v1a3 3 0 01-4 3M12 14v4M8 20h8"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15V4h11"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></symbol>
+</defs></svg>
 
-<!-- ── Topnav ── -->
-<header class="topnav">
-  <a href="/" class="topnav-logo">
-    <span class="topnav-logo-dot"></span>cordEX
-  </a>
-  <div class="topnav-right">
-    <a href="/dashboard" class="nav-pill">⊞ Dashboard</a>
-    <a href="/crypto-square" class="nav-pill">🟦 Crypto Square</a>
-    <a href="/chat" class="nav-pill">💬 Live Chat</a>
-    <a href="/profile" class="avatar" id="avatarEl" title="Social Profile">?</a>
-  </div>
+<div class="overlay" onclick="menu(0)"></div>
+<aside class="side">
+ <a href="/" class="logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.5 7.2A8 8 0 1 0 18.5 16.8" stroke="#19d98b" stroke-width="2.6" stroke-linecap="round"/><path d="M12 12h8.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><span>cord<b>EX</b></span></a>
+ <nav class="nav" id="nav"></nav>
+</aside>
+<header class="bar">
+ <button class="burger" aria-label="Open menu" onclick="menu()"><svg class="ic"><use href="#i-menu"/></svg></button>
+ <h1>Wallets</h1>
+ <div class="live off" id="liveEl"><i></i><span id="liveTx">CONNECTING</span></div>
+ <a href="/profile" class="av" id="av">··</a>
 </header>
 
-<div class="layout">
-
-  <!-- ── Sidebar ── -->
-  <aside class="sidebar">
-    <div class="sidebar-section">
-      <div class="sidebar-label">Main</div>
-      <a href="/dashboard" class="sidebar-link">
-        <span class="icon">⊞</span> Overview
-      </a>
-      <a href="/futures-wallet" class="sidebar-link active">
-        <span class="icon">👛</span> Wallets
-      </a>
-      <a href="/dashboard#trade" class="sidebar-link">
-        <span class="icon">📈</span> Trade
-      </a>
-      <a href="/dashboard#account" class="sidebar-link">
-        <span class="icon">👤</span> Account
-      </a>
-      <a href="/dashboard#market" class="sidebar-link">
-        <span class="icon">🌐</span> Markets
-      </a>
-    </div>
-    <hr class="sidebar-divider"/>
-    <div class="sidebar-section">
-      <div class="sidebar-label">Social</div>
-      <a href="/crypto-square" class="sidebar-link">
-        <span class="icon">🟦</span> Crypto Square
-      </a>
-      <a href="/chat" class="sidebar-link">
-        <span class="icon">💬</span> Live Chat
-      </a>
-      <a href="/profile" class="sidebar-link">
-        <span class="icon">🪪</span> Social Profile
-      </a>
-      <a href="/top-creators" class="sidebar-link">
-        <span class="icon">🏆</span> Follow Top Creators
-      </a>
-    </div>
-    <hr class="sidebar-divider"/>
-    <div class="sidebar-section">
-      <div class="sidebar-label">Finance</div>
-      <a href="/dashboard#transfer" class="sidebar-link">
-        <span class="icon">↔</span> Send
-      </a>
-      <a href="/dashboard#demo" class="sidebar-link">
-        <span class="icon">🎁</span> Demo Funds
-      </a>
-    </div>
-    <hr class="sidebar-divider"/>
-    <div class="sidebar-section">
-      <div class="sidebar-label">Help</div>
-      <a href="/dashboard#support" class="sidebar-link">
-        <span class="icon">🛡</span> Support
-      </a>
-    </div>
-    <div class="sidebar-logout">
-      <hr class="sidebar-divider"/>
-      <a href="/logout" class="sidebar-link">
-        <span class="icon">⬡</span> Log out
-      </a>
-    </div>
-  </aside>
-
-  <main class="main">
-    <div class="panel fade-in">
-      <div class="page-title">Futures Wallet</div>
-      <div class="page-sub">
-        <span id="pageSub">Manage the Futures Positions(LONG/SHORT) through your Futures wallet.</span>
-        <span class="live-dot stale" id="liveDot" title="Live account feed"></span>
-        <span id="liveLabel" style="font-size:.72rem;color:var(--text-3);">connecting…</span>
-      </div>
-
-      <div class="wallet-tabs">
-        <a href="/funding-wallet" class="wallet-tab">💰 Funding</a>
-        <a href="/spot-wallet" class="wallet-tab">📊 Spot</a>
-        <a href="/futures-wallet" class="wallet-tab active">📉 Futures</a>
-      </div>
-
-      <!-- Main balance card now surfaces Total Balance (wallet_balance)
-           as the headline figure — previously this showed Available
-           Margin here, while Wallet Balance only appeared in the small
-           stat chip below. -->
-      <div class="balance-card">
-        <div class="balance-main">
-          <div class="balance-label">Futures Wallet — Total Balance</div>
-          <div class="balance-value" id="balanceDisplay">$0.00</div>
-          <div class="balance-account" id="accountNum">Wallet ID: —</div>
-        </div>
-        <div class="balance-actions">
-          <a href="/futures-trade" class="btn-sm primary">Trade</a>
-          <button class="btn-sm ghost" onclick="openTransferModal()">Transfer</button>
-          <span class="badge-active" id="statusBadge">ACTIVE</span>
-        </div>
-      </div>
-
-      <!-- Stat chips — order swapped so Available Margin now comes
-           before Wallet Balance (previously Wallet Balance was first). -->
-      <div class="quick-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:28px;">
-        <div class="stat-chip" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;">
-          <div style="font-size:.7rem;color:var(--text-3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">Available Margin</div>
-          <div style="font-size:1.1rem;font-weight:700;color:var(--green);" id="stat-availableMargin">—</div>
-        </div>
-        <div class="stat-chip" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;">
-          <div style="font-size:.7rem;color:var(--text-3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">Wallet Balance</div>
-          <div style="font-size:1.1rem;font-weight:700;color:#fff;" id="stat-walletBalance">—</div>
-        </div>
-        <div class="stat-chip" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;">
-          <div style="font-size:.7rem;color:var(--text-3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">Used Margin</div>
-          <div style="font-size:1.1rem;font-weight:700;color:#fff;" id="stat-usedMargin">—</div>
-        </div>
-        <div class="stat-chip" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;">
-          <div style="font-size:.7rem;color:var(--text-3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;">Margin Ratio</div>
-          <div style="font-size:1.1rem;font-weight:700;color:#fff;" id="stat-marginRatio">—</div>
-        </div>
-      </div>
-
-      <!-- Positions / History — now presented as two switchable tabs
-           instead of two always-visible stacked sections. -->
-      <div class="content-tabs">
-        <button class="content-tab active" id="tabBtn-positions" onclick="switchContentTab('positions')">📉 Open Positions</button>
-        <button class="content-tab" id="tabBtn-history" onclick="switchContentTab('history')">🗂 Position History</button>
-      </div>
-
-      <div class="tab-panel active" id="tabPanel-positions">
-        <div class="cards-wrap" id="positionsCards">
-          <div class="empty-state"><span class="spinner-inline"></span>Loading positions…</div>
-        </div>
-      </div>
-
-      <div class="tab-panel" id="tabPanel-history">
-        <div class="cards-wrap history-scroll" id="historyCards" onscroll="onHistoryScroll()">
-          <div class="empty-state"><span class="spinner-inline"></span>Loading history…</div>
-        </div>
-      </div>
-    </div>
-  </main>
-</div>
-
-<footer>
-  <p>© 2025 cordEX · Demo trading platform · Created by Muneeb</p>
-  <div class="footer-links">
-    <a href="/">Home</a>
-    <a href="/contact">Support</a>
-    <a href="#">Privacy</a>
-    <a href="#">Terms</a>
+<main>
+ <div class="seg st" id="seg"><a class="sg" href="/funding-wallet">Funding</a><a class="sg" href="/spot-wallet">Spot</a><a class="sg on" href="/futures-wallet">Futures</a><i class="ind"></i></div>
+ <div class="hero st" style="--i:1">
+  <div>
+   <div class="lab">Futures balance <span class="pill" id="pill">ACTIVE</span></div>
+   <div class="bv" id="bal">$0.00</div>
+   <div class="acct"><span id="acc">Wallet ID: —</span></div>
   </div>
-</footer>
-
-<!-- ── Internal Transfer Modal ── -->
-<div class="modal-overlay" id="transferModalOverlay" onclick="if(event.target===this)closeTransferModal()">
-  <div class="modal-card">
-    <div class="modal-header">
-      <h3>Internal Transfer</h3>
-      <button class="modal-close" onclick="closeTransferModal()">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="form-group">
-        <label>From Wallet</label>
-        <select class="form-input" id="tr-from" onchange="updateFromBalanceHint()">
-          <option value="funding">Funding</option>
-          <option value="spot">Spot</option>
-          <option value="futures" selected>Futures</option>
-        </select>
-        <div class="form-note" id="tr-from-balance">Available: —</div>
-      </div>
-      <div class="form-group">
-        <label>To Wallet</label>
-        <select class="form-input" id="tr-to">
-          <option value="funding" selected>Funding</option>
-          <option value="spot">Spot</option>
-          <option value="futures">Futures</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Currency</label>
-        <input class="form-input" type="text" value="USDT" disabled/>
-      </div>
-      <div class="form-group">
-        <label>Amount</label>
-        <input class="form-input" type="number" id="tr-amount" placeholder="0.00" min="0" step="0.01"/>
-      </div>
-      <button class="form-submit" id="tr-submit-btn" onclick="submitTransfer()">Transfer</button>
-      <div id="tr-msg" class="msg-box" style="display:none;"></div>
-    </div>
+  <div class="acts">
+   <a class="ab" href="/futures-trade"><span><svg class="ic"><use href="#i-fut"/></svg></span>Trade</a>
+   <button class="ab" onclick="tc(1,'futures','funding')"><span><svg class="ic"><use href="#i-swap"/></svg></span>Transfer</button>
   </div>
-</div>
+ </div>
+ <div class="strip st" style="--i:2">
+  <div><div class="lab">Available margin</div><b class="up" id="sAv">—</b></div>
+  <div><div class="lab">Used margin</div><b id="sUs">—</b></div>
+  <div><div class="lab">Margin ratio <span id="sRt" style="font-family:var(--mono)">—</span></div><div class="gauge"><i id="gf"></i></div></div>
+ </div>
+ <div class="seg st" id="seg2" style="--i:3;margin-top:26px"><button class="sg on" data-t="pos">Open positions</button><button class="sg" data-t="his">History</button><i class="ind"></i></div>
+ <div class="pn on" id="pn-pos"><div id="pos"><div class="empty"><span><span class="spin"></span>Loading positions</span></div></div></div>
+ <div class="pn" id="pn-his"><div id="his"></div><div id="sent" style="height:1px"></div></div>
+</main>
+<nav class="bn" id="bn"></nav>
+
+<div class="sheet" id="sh" onclick="if(event.target===this)tc(0)"><div class="card">
+ <div class="chd">Transfer between wallets<button onclick="tc(0)" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+ <div class="route">
+  <div class="fg" style="margin:0"><label for="tF">From</label><select class="in" id="tF" onchange="fix('f')"><option value="funding">Funding</option><option value="spot">Spot</option><option value="futures">Futures</option></select></div>
+  <button class="sw" id="sw" onclick="swp()" aria-label="Swap wallets"><svg class="ic"><use href="#i-swap"/></svg></button>
+  <div class="fg" style="margin:0"><label for="tT">To</label><select class="in" id="tT" onchange="fix('t')"><option value="funding">Funding</option><option value="spot">Spot</option><option value="futures">Futures</option></select></div>
+ </div>
+ <div class="fg"><label for="tAmt">Amount (USDT)</label><div class="amt"><input class="in" id="tAmt" type="number" placeholder="0.00" min="0" step="0.01" inputmode="decimal"/><button class="max" onclick="tMax()">MAX</button></div><div class="hint" id="tHint">Available: —</div></div>
+ <button class="btn p" style="width:100%;padding:14px" id="tBtn" onclick="tGo()">Transfer</button>
+ <div id="tMsg" class="msg" style="display:none"></div>
+</div></div>
+<div class="toast" id="toast"></div>
 
 <script>
-/* Icon/colour mapping shared across all three wallet pages */
-const ASSET_META = {
-  BTC:  { name:'Bitcoin',  icon:'₿', cls:'btc'  },
-  ETH:  { name:'Ethereum', icon:'Ξ', cls:'eth'  },
-  SOL:  { name:'Solana',   icon:'◎', cls:'sol'  },
-  XRP:  { name:'XRP',      icon:'✕', cls:'xrp'  },
-  BNB:  { name:'BNB',      icon:'B', cls:'bnb'  },
-  USDT: { name:'Tether',   icon:'₮', cls:'usdt' },
-  USDC: { name:'USD Coin', icon:'$', cls:'usdc' },
-};
-function assetMeta(symbol) {
-  return ASSET_META[symbol] || { name: symbol, icon: (symbol || '?')[0], cls: 'default' };
-}
-function fmtUsd(n) {
-  n = parseFloat(n) || 0;
-  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-function fmtQty(n) {
-  n = parseFloat(n) || 0;
-  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 });
-}
-function fmtPrice(n) {
-  if (n === null || n === undefined || isNaN(n)) return '—';
-  n = Number(n);
-  if (n >= 1000) return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  if (n >= 1) return n.toFixed(4);
-  return n.toFixed(6);
-}
-function fmtPct(n) {
-  if (n === null || n === undefined || isNaN(n)) return '—';
-  return (n * 100).toFixed(2) + '%';
-}
+const $=id=>document.getElementById(id),Q=s=>document.querySelectorAll(s);
+const money=n=>'$'+(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const qty=n=>(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:8});
+const COL={BTC:'#f7931a',ETH:'#627eea',SOL:'#9945ff',XRP:'#00aae4',BNB:'#f3ba2f',USDT:'#26a17b',USDC:'#2775ca'};
+const NM={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana',XRP:'XRP',BNB:'BNB',USDT:'Tether',USDC:'USD Coin'};
+const chip=s=>`<i class="cn" style="--c:${COL[s]||'#9ba5a2'}">${s.slice(0,4)}</i>`;
 
-// Same normalization used on futures_trade.html: `symbol` is already
-// stored as the full pair (e.g. "BTCUSDT"), so only append "USDT" if
-// it's somehow missing — never double-append.
-function displaySymbol(sym) {
-  if (!sym) return '—';
-  const s = sym.toUpperCase();
-  return s.endsWith('USDT') ? s : s + 'USDT';
+/* shell: nav, sliding indicators, menu, ripple, toast */
+(function(){
+ const L=[['g','Dashboard'],['/dashboard','home','Overview'],['/dashboard#market','mkt','Markets'],['/dashboard#transfer','send','Transfer'],['/dashboard#demo','gift','Demo funds'],['/dashboard#account','user','Account'],['g','Trade'],['/spot-trade','spot','Spot'],['/futures-trade','fut','Futures'],['/funding-wallet','wallet','Wallets',1],['g','Social'],['/crypto-square','sq','Crypto Square'],['/chat','chat','Live chat'],['/profile','id','Profile'],['/top-creators','cup','Top creators'],['g','Help'],['/dashboard#support','help','Support'],['/logout','out','Log out','out']];
+ let h='<i class="sbind" id="sbind"></i>';
+ for(const x of L)h+=x[0]==='g'?`<div class="gl">${x[1]}</div>`:`<a class="sl${x[3]===1?' on':''}${x[3]==='out'?' out':''}" href="${x[0]}"><svg class="ic"><use href="#i-${x[1]}"/></svg>${x[2]}</a>`;
+ $('nav').innerHTML=h;
+ $('bn').innerHTML=[['/dashboard','home','Home'],['/dashboard#market','mkt','Markets'],['/spot-trade','spot','Trade'],['/funding-wallet','wallet','Wallets',1],['/dashboard#account','user','Account']].map(x=>`<a href="${x[0]}"${x[3]?' class="on"':''}><svg class="ic"><use href="#i-${x[1]}"/></svg>${x[2]}</a>`).join('');
+})();
+function marks(){
+ Q('.seg').forEach(s=>{const a=s.querySelector('.sg.on'),i=s.querySelector('.ind');if(a&&a.offsetWidth){i.style.width=a.offsetWidth+'px';i.style.transform=`translateX(${a.offsetLeft}px)`}});
+ const a=document.querySelector('.side .sl.on'),s=$('sbind');if(a){s.style.height=a.offsetHeight+'px';s.style.transform=`translateY(${a.offsetTop}px)`;s.style.opacity=1}
 }
+function menu(f){document.body.classList.toggle('mo',f===undefined?undefined:!!f)}
+matchMedia('(max-width:860px)').addEventListener('change',()=>menu(0));
+addEventListener('keydown',e=>{if(e.key==='Escape'){menu(0);tc(0)}});
+addEventListener('resize',marks);
+document.addEventListener('click',e=>{const b=e.target.closest('.btn');if(!b)return;const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height),o=document.createElement('span');o.className='ripple';o.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2}px;top:${e.clientY-r.top-s/2}px`;b.appendChild(o);setTimeout(()=>o.remove(),600)});
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
+function cu(el,to){if(el._v===to)return;const from=el._v||0,t0=performance.now();el._v=to;(function f(t){const k=Math.min((t-t0)/800,1),e=1-Math.pow(1-k,4);el.textContent=money(from+(to-from)*e);if(k<1&&el._v===to)requestAnimationFrame(f)})(t0)}
+function pill(s){const p=$('pill');p.textContent=s||'ACTIVE';p.classList.toggle('bad',s==='BLOCKED')}
+async function ident(){try{const d=await(await fetch('/api/dashboard')).json();if(!d.success){location.href='/login';return}const u=d.data.user,url=d.data.socialProfile&&d.data.socialProfile.avatarUrl,av=$('av');if(url)av.innerHTML=`<img src="${url}" alt="avatar"/>`;else av.textContent=(u.username||'?').slice(0,2).toUpperCase()}catch(e){console.error(e)}}
 
-/* Topnav avatar + username, reusing the same /api/dashboard payload the
-   main dashboard uses (contains user, account, socialProfile). */
-async function loadIdentity() {
-  try {
-    const r = await fetch('/api/dashboard');
-    const d = await r.json();
-    if (!d.success) { window.location.href = '/login'; return; }
-    const avatarEl = document.getElementById('avatarEl');
-    const initials = (d.data.user.username || '?').slice(0, 2).toUpperCase();
-    const socialAvatarUrl = d.data.socialProfile && d.data.socialProfile.avatarUrl;
-    if (socialAvatarUrl) avatarEl.innerHTML = `<img src="${socialAvatarUrl}" alt="avatar"/>`;
-    else avatarEl.textContent = initials;
-  } catch (e) { console.error('loadIdentity error:', e); }
+/* internal transfer (same contract as before: POST /api/wallets/transfer) */
+const EP={funding:'/api/wallets/funding',spot:'/api/wallets/spot',futures:'/api/wallets/futures'},TY=['funding','spot','futures'];let avail=0,rot=0;
+function tc(o,f,t){if(o){if(f){$('tF').value=f;$('tT').value=t}$('tAmt').value='';$('tMsg').style.display='none';tHint()}$('sh').classList.toggle('open',!!o)}
+function fix(c){const f=$('tF'),t=$('tT'),tg=c==='f'?t:f,ot=c==='f'?f:t;if(f.value===t.value)tg.value=TY.find(w=>w!==ot.value);tHint()}
+function swp(){const f=$('tF'),t=$('tT'),x=f.value;f.value=t.value;t.value=x;rot+=180;$('sw').style.rotate=rot+'deg';tHint()}
+async function tHint(){
+ const ty=$('tF').value,h=$('tHint');h.textContent='Available: —';avail=0;
+ try{const d=await(await fetch(EP[ty])).json();if(!d.success)return;let b;
+  if(ty==='futures')b=window.liveAvail!=null?window.liveAvail:d.data.availableMargin;
+  else if(ty==='spot'){const u=(d.data.holdings||[]).find(x=>x.symbol==='USDT');b=u?u.availableQuantity:0}
+  else b=d.data.totalValue;
+  avail=parseFloat(b)||0;h.textContent='Available: '+money(avail)}catch(e){}
 }
-
-/* ═══════════════════════════════════════════════════════
-   CONTENT TABS — Positions / History
-   ═══════════════════════════════════════════════════════ */
-function switchContentTab(tab) {
-  ['positions', 'history'].forEach(t => {
-    const isActive = t === tab;
-    document.getElementById(`tabBtn-${t}`).classList.toggle('active', isActive);
-    document.getElementById(`tabPanel-${t}`).classList.toggle('active', isActive);
-  });
+function tMax(){$('tAmt').value=avail>0?(Math.floor(avail*100)/100).toFixed(2):'0.00'}
+function tNote(m,t){const b=$('tMsg');b.textContent=m;b.className='msg '+t;b.style.display='block'}
+async function tGo(){
+ const f=$('tF').value,t=$('tT').value,a=parseFloat($('tAmt').value),btn=$('tBtn');
+ if(f===t)return tNote('Choose two different wallets.','error');
+ if(!a||isNaN(a)||a<=0)return tNote('Enter an amount greater than $0.','error');
+ btn.disabled=true;btn.textContent='Transferring…';
+ try{const d=await(await fetch('/api/wallets/transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fromWallet:f,toWallet:t,amount:a})})).json();
+  if(d.success){tNote(d.message||'Transfer complete.','success');$('tAmt').value='';tHint();reload();setTimeout(()=>tc(0),1200)}
+  else tNote(d.message||'Transfer failed.','error')}
+ catch(e){tNote('Network error. Check your connection and try again.','error')}
+ finally{btn.disabled=false;btn.textContent='Transfer'}
 }
 
-/* ═══════════════════════════════════════════════════════
-   STATIC (REST) + LIVE (WebSocket) DATA
-   ═══════════════════════════════════════════════════════
-   Static: GET /api/wallets/futures (wallet_balance — DB-authoritative)
-           GET /api/futures/positions (quantity, entry_price, leverage,
-             margin_mode, initial_margin, take_profit, stop_loss — DB)
-           GET /api/futures/history (closed positions — DB)
-   Live:   /ws/futures-data (Web_Sockets/futuresLive_ws.js) — the exact
-           same gateway futures_trade.html uses. Carries used_margin/
-           available_margin/margin_ratio (never persisted — see
-           futuresWalletMerge.js) and mark_price/unrealized_pnl/
-           maintenance_margin/liquidation_price per position.
-   Until the socket's first tick lands, the REST endpoints already
-   return a DB-only approximation (see futuresWalletMerge.js's fallback
-   branch), so the page never shows a hard zero — it just upgrades to
-   the exact figure the moment the first tick arrives.
-   ═══════════════════════════════════════════════════════ */
-let futuresWallet = null;   // static REST snapshot
-let positions = [];         // static REST rows from /api/futures/positions
-let history = [];           // static REST rows from /api/futures/history
-let liveMargin = null;      // from /ws/futures-data MARGIN_UPDATE ticks
-let liveMap = new Map();    // `${symbol}:${position_side}` -> live position snapshot
-
-// Infinite scroll state for the History tab — renders 10 at a time and
-// grows as the user scrolls the history card list to the bottom.
-const HISTORY_PAGE_SIZE = 10;
-let historyRenderedCount = HISTORY_PAGE_SIZE;
-
-async function loadFuturesWallet() {
-  try {
-    const r = await fetch('/api/wallets/futures');
-    const d = await r.json();
-    if (!d.success) {
-      document.getElementById('balanceDisplay').textContent = '—';
-      document.getElementById('pageSub').textContent = d.message || 'Could not load futures wallet.';
-      return;
-    }
-    futuresWallet = d.data; // { walletId, status, walletBalance, availableMargin, usedMargin }
-    renderWalletStats();
-  } catch (e) {
-    console.error('loadFuturesWallet error:', e);
-    document.getElementById('pageSub').textContent = 'Network error loading wallet.';
-  }
+/* futures wallet: REST rows + /ws/futures-data live ticks (positions update in place) */
+let fw=null,positions=[],hist=[],liveMargin=null,liveMap=new Map(),hn=0,hsig='',lived=false;
+const cards=new Map();
+const sym=s=>{s=(s||'').toUpperCase();return s.endsWith('USDT')?s:s+'USDT'};
+const px=n=>n==null||isNaN(n)?'—':n>=1000?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):n>=1?n.toFixed(4):n.toFixed(6);
+const sg=n=>(n>=0?'+':'')+n.toFixed(2);
+const mm=p=>p.margin_mode==='ISOLATED'?'Isolated':'Cross';
+function stats(){
+ const m=liveMargin,w=fw;if(!m&&!w)return;
+ const wb=m?m.wallet_balance:w.walletBalance,av=m?m.available_margin:w.availableMargin,us=m?m.used_margin:w.usedMargin;
+ cu($('bal'),+wb||0);$('sAv').textContent=money(av);$('sUs').textContent=money(us);
+ const r=m&&m.margin_ratio!=null?m.margin_ratio*100:null;$('sRt').textContent=r!=null?r.toFixed(2)+'%':'—';
+ const g=$('gf');g.style.width=Math.min(100,r||0)+'%';g.className=r>=80?'d':r>=50?'w':'';
+ window.liveAvail=m?+m.available_margin:null;
+ if(w){$('acc').textContent='Wallet ID: '+(w.walletId!=null?w.walletId:'—');pill(w.status)}
 }
-
-async function loadPositions() {
-  try {
-    const r = await fetch('/api/futures/positions');
-    const d = await r.json();
-    if (d.success) { positions = d.data || []; renderPositions(); }
-    else { renderPositionsError(d.message); }
-  } catch (e) { renderPositionsError(); }
+const tpl=p=>`<div class="ph"><b>${sym(p.symbol)}</b><span class="tag">Perp</span><span class="tag">${mm(p)} ${+p.leverage||1}x</span><span class="tag ${p.position_side==='LONG'?'long':'short'}">${p.position_side}</span></div>
+<div class="pp"><div><div class="lab">Unrealized PNL (USDT)</div><div class="big" data-f="pnl">—</div></div><div><div class="lab" style="justify-content:flex-end">ROE</div><div class="roe" data-f="roe">—</div></div></div>
+<div class="gr"><div><label>Size</label><span data-f="size"></span></div><div><label>Margin (USDT)</label><span data-f="margin"></span></div><div><label>Risk</label><span data-f="risk"></span></div><div><label>Entry price</label><span data-f="entry"></span></div><div><label>Mark price</label><span data-f="mark"></span></div><div><label>Liq. price</label><span data-f="liq"></span></div></div>
+<div class="lq"><div class="t"><span>Distance to liquidation</span><span data-f="ld">—</span></div><div class="tr"><i data-f="lb"></i></div></div>
+<button class="btn cl">Close position</button>`;
+function paint(el,p){
+ const lv=liveMap.get(p.symbol+':'+p.position_side),en=+p.entry_price,q=+p.quantity,lev=+p.leverage||1,L=p.position_side==='LONG';
+ const mg=p.initial_margin!=null?+p.initial_margin:en*q/lev,mk=lv&&lv.mark_price!=null?+lv.mark_price:en;
+ const pnl=lv&&lv.unrealized_pnl!=null?+lv.unrealized_pnl:(L?mk-en:en-mk)*q;
+ const mt=lv&&lv.maintenance_margin!=null?+lv.maintenance_margin:null;
+ const liq=lv&&lv.liquidation_price!=null?+lv.liquidation_price:(p.liquidation_price!=null?+p.liquidation_price:null);
+ const roe=mg>0?pnl/mg*100:0,c=pnl>=0?'up':'down';
+ const set=(k,v,cl)=>{const n=el.querySelector('[data-f="'+k+'"]');if(n.textContent!==v)n.textContent=v;if(cl!==undefined)n.className=cl};
+ set('pnl',sg(pnl),'big '+c);set('roe',sg(roe)+'%','roe '+c);set('size',q.toFixed(6));set('margin',money(mg).slice(1));
+ set('risk',mt!=null&&mg>0?(mt/mg*100).toFixed(2)+'%':'—');set('entry',px(en));set('mark',px(mk));set('liq',liq!=null?px(liq):'—');
+ const lb=el.querySelector('[data-f="lb"]');
+ if(liq!=null){const span=L?en-liq:liq-en,safe=span>0?Math.max(0,Math.min(1,(L?mk-liq:liq-mk)/span)):1;
+  lb.style.width=(safe*100)+'%';lb.className=safe<.25?'d':safe<.5?'w':'';set('ld',(Math.abs(mk-liq)/mk*100).toFixed(2)+'% away')}
+ else{lb.style.width='0';set('ld','—')}
 }
-
-function renderPositionsError(msg) {
-  document.getElementById('positionsCards').innerHTML =
-    `<div class="empty-state"><div class="icon">⚠</div><p>${msg || 'Could not load positions.'}</p></div>`;
+function closeBtn(b,id){
+ if(!b._a){b._a=1;b.textContent='Tap again to confirm';b._t=setTimeout(()=>{b._a=0;b.textContent='Close position'},3000);return}
+ clearTimeout(b._t);b.disabled=true;b.textContent='Closing…';
+ const fail=m=>{toast(m);b.disabled=false;b._a=0;b.textContent='Close position'};
+ fetch(`/api/futures/position/${id}/close`,{method:'POST'}).then(r=>r.json()).then(d=>{if(d.success)reload();else fail(d.message||'Could not close position.')}).catch(()=>fail('Network error while closing position.'));
 }
-
-async function loadHistory() {
-  try {
-    const r = await fetch('/api/futures/history');
-    const d = await r.json();
-    if (d.success) {
-      history = d.data || [];
-      historyRenderedCount = HISTORY_PAGE_SIZE; // reset paging on a fresh load
-      renderHistory();
-    }
-    else { renderHistoryError(d.message); }
-  } catch (e) { renderHistoryError(); }
+function renderPositions(){
+ const box=$('pos');
+ if(!positions.length){cards.forEach(c=>c.remove());cards.clear();if(!box.querySelector('.empty'))box.innerHTML='<div class="empty">No open positions.<a class="btn p" href="/futures-trade">Open a trade</a></div>';return}
+ const e=box.querySelector('.empty');if(e)e.remove();
+ const ids=new Set(positions.map(p=>String(p.position_id)));
+ cards.forEach((c,id)=>{if(!ids.has(id)){c.remove();cards.delete(id)}});
+ positions.forEach(p=>{const id=String(p.position_id);let d=cards.get(id);
+  if(!d){d=document.createElement('div');d.className='pc';d.innerHTML=tpl(p);const b=d.querySelector('.cl');b.onclick=()=>closeBtn(b,id);box.appendChild(d);void d.offsetWidth;cards.set(id,d)}
+  paint(d,p)});
 }
-
-function renderHistoryError(msg) {
-  document.getElementById('historyCards').innerHTML =
-    `<div class="empty-state"><div class="icon">⚠</div><p>${msg || 'Could not load history.'}</p></div>`;
+function hcard(p){
+ const q=+p.quantity||0,en=+p.entry_price||0,lv=+p.leverage||1,pnl=+p.realized_pnl||0,L=p.position_side==='LONG';
+ let cp=en;if(q>0)cp=L?en+pnl/q:en-pnl/q;
+ const mg=lv>0?en*q/lv:0,roi=mg>0?pnl/mg*100:0,c=pnl>=0?'up':'down',o=p.opened_at?new Date(p.opened_at):null,cl=p.closed_at?new Date(p.closed_at):null;
+ let du='';if(o&&cl){const ms=Math.max(0,cl-o),d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);du=` · ${d?d+'d ':''}${h}h ${m}m`}
+ const fd=d=>d?d.toLocaleString('en-US',{year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'—',qs=q<1?q.toFixed(6):q.toFixed(2);
+ return `<div class="hc ${c}"><div class="ph"><b>${sym(p.symbol)}</b><span class="tag">Perp</span><span class="tag">${mm(p)} ${lv}x</span><span class="tag ${L?'long':'short'}">${p.position_side}</span>${p.status==='LIQUIDATED'?'<span class="tag liq">Liquidated</span>':''}</div><div class="gr"><div><label>Realized PNL (USDT)</label><span class="${c}">${sg(pnl)}</span></div><div><label>ROI</label><span class="${c}">${sg(roi)}%</span></div><div><label>Closed size</label><span>${qs}</span></div><div><label>Avg entry</label><span>${px(en)}</span></div><div><label>Avg close</label><span>${px(cp)}</span></div></div><div class="hf"><span>Opened ${fd(o)}</span><span>Closed ${fd(cl)}${du}</span></div></div>`;
 }
-
-// Live (liveMargin) takes priority over the REST snapshot (futuresWallet)
-// the moment the first MARGIN_UPDATE tick lands — same pattern as
-// futures_trade.html's updateBalanceLabels(). The headline balance-value
-// now shows Total Balance (wallet_balance) instead of Available Margin.
-function renderWalletStats() {
-  if (liveMargin) {
-    document.getElementById('balanceDisplay').textContent = fmtUsd(liveMargin.wallet_balance);
-    document.getElementById('stat-walletBalance').textContent = fmtUsd(liveMargin.wallet_balance);
-    document.getElementById('stat-availableMargin').textContent = fmtUsd(liveMargin.available_margin);
-    document.getElementById('stat-usedMargin').textContent = fmtUsd(liveMargin.used_margin);
-    document.getElementById('stat-marginRatio').textContent = fmtPct(liveMargin.margin_ratio);
-  } else if (futuresWallet) {
-    document.getElementById('balanceDisplay').textContent = fmtUsd(futuresWallet.walletBalance);
-    document.getElementById('stat-walletBalance').textContent = fmtUsd(futuresWallet.walletBalance);
-    document.getElementById('stat-availableMargin').textContent = fmtUsd(futuresWallet.availableMargin);
-    document.getElementById('stat-usedMargin').textContent = fmtUsd(futuresWallet.usedMargin);
-    document.getElementById('stat-marginRatio').textContent = '—';
-  }
-
-  if (futuresWallet) {
-    document.getElementById('accountNum').textContent = 'Wallet ID: ' + (futuresWallet.walletId != null ? futuresWallet.walletId : '—');
-    const badge = document.getElementById('statusBadge');
-    badge.textContent = futuresWallet.status || 'ACTIVE';
-    badge.style.color = futuresWallet.status === 'BLOCKED' ? 'var(--red)' : 'var(--green)';
-    badge.style.background = futuresWallet.status === 'BLOCKED' ? 'rgba(239,68,68,.12)' : 'rgba(34,197,94,.12)';
-    badge.style.borderColor = futuresWallet.status === 'BLOCKED' ? 'rgba(239,68,68,.2)' : 'rgba(34,197,94,.2)';
-  }
+function moreHist(reset){
+ const box=$('his');if(reset){box.innerHTML='';hn=0}
+ if(!hist.length){box.innerHTML='<div class="empty">No closed positions yet.</div>';return}
+ const s=hist.slice(hn,hn+10);hn+=s.length;box.insertAdjacentHTML('beforeend',s.map(hcard).join(''));
 }
+new IntersectionObserver(e=>{if(e[0].isIntersecting&&hn<hist.length)moreHist()},{rootMargin:'240px'}).observe($('sent'));
+$('seg2').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;Q('#seg2 .sg').forEach(x=>x.classList.toggle('on',x===b));['pos','his'].forEach(t=>$('pn-'+t).classList.toggle('on',t===b.dataset.t));marks()};
 
-// Positions — stacked pos-cards, identical layout/logic to
-// futures_trade.html's renderPositions() (symbol/badges header, PNL+ROE
-// row, 3-col stat grid, action buttons).
-function renderPositions() {
-  if (!positions.length) {
-    document.getElementById('positionsCards').innerHTML =
-      `<div class="empty-state"><div class="icon">📉</div><p>No open positions.</p></div>`;
-    return;
-  }
+async function loadWallet(){try{const d=await(await fetch('/api/wallets/futures')).json();if(d.success){fw=d.data;stats()}else toast(d.message||'Could not load futures wallet.')}catch(e){console.error(e)}}
+async function loadPositions(){try{const d=await(await fetch('/api/futures/positions')).json();if(d.success){positions=d.data||[];renderPositions()}else $('pos').innerHTML=`<div class="empty">${d.message||'Could not load positions.'}</div>`}catch(e){if(!cards.size)$('pos').innerHTML='<div class="empty">Network error loading positions.<button class="btn" onclick="loadPositions()">Retry</button></div>'}}
+async function loadHistory(){try{const d=await(await fetch('/api/futures/history')).json();if(d.success){hist=d.data||[];const sig=hist.length+':'+(hist[0]&&hist[0].position_id);if(sig!==hsig){hsig=sig;moreHist(1)}}}catch(e){console.error(e)}}
+function reload(){loadWallet();loadPositions();loadHistory()}
 
-  const cards = positions.map(p => {
-    const liveKey = `${p.symbol}:${p.position_side}`;
-    const live = liveMap.get(liveKey);
-
-    const entry = parseFloat(p.entry_price);
-    const qty = parseFloat(p.quantity);
-    const lev = parseFloat(p.leverage) || 1;
-    const margin = p.initial_margin != null ? parseFloat(p.initial_margin) : (entry * qty) / lev;
-
-    const mark = live && live.mark_price != null ? parseFloat(live.mark_price) : entry;
-
-    const pnl = live && live.unrealized_pnl != null
-      ? parseFloat(live.unrealized_pnl)
-      : (p.position_side === 'LONG' ? (mark - entry) * qty : (entry - mark) * qty);
-
-    const maint = live && live.maintenance_margin != null ? parseFloat(live.maintenance_margin) : null;
-
-    const liq = live && live.liquidation_price != null
-      ? parseFloat(live.liquidation_price)
-      : (p.liquidation_price != null ? parseFloat(p.liquidation_price) : null);
-
-    const roe = margin > 0 ? (pnl / margin) * 100 : 0;
-    const risk = (maint != null && margin > 0) ? (maint / margin) * 100 : null;
-    const pnlCls = pnl >= 0 ? 'up' : 'down';
-    const sideCls = p.position_side === 'LONG' ? 'long' : 'short';
-    const marginModeLabel = p.margin_mode === 'ISOLATED' ? 'Isolated' : 'Cross';
-
-    return `<div class="pos-card">
-      <div class="pos-card-head">
-        <span class="pos-card-symbol">${displaySymbol(p.symbol)} Perpetual</span>
-        <span class="pos-card-badge">${marginModeLabel} ${lev}x</span>
-        <span class="pos-card-badge ${sideCls}">${p.position_side}</span>
-      </div>
-
-      <div class="pos-card-pnl-row">
-        <div>
-          <div class="pos-card-pnl-label">Unrealized PNL (USDT)</div>
-          <div class="pos-card-pnl-value ${pnlCls}">${pnl >= 0 ? '+' : ''}${fmtUsd(pnl).replace('$','')}</div>
-        </div>
-        <div class="pos-card-roe">
-          <div class="pos-card-pnl-label">ROE</div>
-          <div class="pos-card-roe-value ${pnlCls}">${roe >= 0 ? '+' : ''}${roe.toFixed(2)}%</div>
-        </div>
-      </div>
-
-      <div class="pos-card-grid">
-        <div class="pos-card-cell"><label>Size (${p.symbol})</label><span>${qty.toFixed(6)}</span></div>
-        <div class="pos-card-cell"><label>Margin (USDT)</label><span>${fmtUsd(margin).replace('$','')}</span></div>
-        <div class="pos-card-cell"><label>Risk</label><span>${risk != null ? risk.toFixed(2) + '%' : '—'}</span></div>
-        <div class="pos-card-cell"><label>Entry Price</label><span>${fmtPrice(entry)}</span></div>
-        <div class="pos-card-cell"><label>Mark Price</label><span>${fmtPrice(mark)}</span></div>
-        <div class="pos-card-cell"><label>Liq. Price</label><span>${liq != null ? fmtPrice(liq) : '—'}</span></div>
-      </div>
-
-      <div class="pos-card-btns">
-        <button class="pos-card-btn" onclick="notAvailableYet('Adjust Leverage')">Adjust Leverage</button>
-        <button class="pos-card-btn" onclick="notAvailableYet('Stop Profit / Loss')">Stop Profit / Loss</button>
-        <button class="pos-card-btn danger" onclick="closePosition('${p.position_id}')">Close Position</button>
-      </div>
-    </div>`;
-  }).join('');
-
-  document.getElementById('positionsCards').innerHTML = cards;
+function live(o){$('liveEl').classList.toggle('off',!o);$('liveTx').textContent=o?'LIVE':'RECONNECTING'}
+function connect(){
+ const ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/futures-data`);
+ ws.onopen=()=>live(1);
+ ws.onclose=()=>{live(0);setTimeout(connect,3000)};
+ ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(x){return}
+  if(m.type==='snapshot'){liveMap=new Map();(m.positions||[]).forEach(s=>{if(s&&s.symbol&&s.position_side)liveMap.set(s.symbol+':'+s.position_side,s)});liveMargin=m.margin||null;stats();renderPositions()}
+  else if(m.type==='liveTick'){
+   if(m.kind==='position'&&m.snapshot){const s=m.snapshot,pt=(s.position_key||'').split(':'),k=pt.length===3?pt[1]+':'+pt[2]:s.symbol+':'+s.position_side;if(s.status==='CLOSED')liveMap.delete(k);else liveMap.set(k,s);renderPositions()}
+   else if(m.kind==='margin'&&m.snapshot){liveMargin=m.snapshot;stats()}}
+  else if(m.type==='trade_update')reload();
+ };
 }
-
-// History — stacked hist-cards, identical layout/logic to
-// futures_trade.html's renderHistory() (symbol/side icon + badges +
-// status header, 3x2 stat grid, Opened/Closed footer). Avg. Close
-// Price is solved algebraically from realized_pnl (same approach as
-// the trade page), since a close price isn't persisted directly.
-//
-// Infinite scroll: only the first `historyRenderedCount` rows are
-// rendered (10 at a time); onHistoryScroll() grows that count as the
-// user nears the bottom of the scrollable card list.
-function renderHistory() {
-  if (!history.length) {
-    document.getElementById('historyCards').innerHTML =
-      `<div class="empty-state"><div class="icon">🗂</div><p>No closed positions yet.</p></div>`;
-    return;
-  }
-
-  const visible = history.slice(0, historyRenderedCount);
-
-  const cards = visible.map(p => {
-    const qty = parseFloat(p.quantity) || 0;
-    const entry = parseFloat(p.entry_price) || 0;
-    const lev = parseFloat(p.leverage) || 1;
-    const pnl = parseFloat(p.realized_pnl) || 0;
-
-    let closePrice = entry;
-    if (qty > 0) {
-      closePrice = p.position_side === 'LONG' ? entry + (pnl / qty) : entry - (pnl / qty);
-    }
-
-    const margin = lev > 0 ? (entry * qty) / lev : 0;
-    const roi = margin > 0 ? (pnl / margin) * 100 : 0;
-    const pnlCls = pnl >= 0 ? 'up' : 'down';
-    const sideCls = p.position_side === 'LONG' ? 'long' : 'short';
-    const sideLetter = p.position_side === 'LONG' ? 'B' : 'S';
-    const marginModeLabel = p.margin_mode === 'ISOLATED' ? 'Isolated' : 'Cross';
-    const isLiq = p.status === 'LIQUIDATED';
-    const qtyStr = qty < 1 ? qty.toFixed(6) : qty.toFixed(2);
-
-    const opened = p.opened_at ? new Date(p.opened_at) : null;
-    const closed = p.closed_at ? new Date(p.closed_at) : null;
-    let durationLabel = '';
-    if (opened && closed) {
-      const ms = Math.max(0, closed - opened);
-      const days = Math.floor(ms / 86400000);
-      const hrs = Math.floor((ms % 86400000) / 3600000);
-      const mins = Math.floor((ms % 3600000) / 60000);
-      durationLabel = ` (Lasting ${days > 0 ? days + 'd ' : ''}${hrs}h ${mins}m)`;
-    }
-    const fmtDate = (d) => d
-      ? d.toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
-      : '—';
-
-    return `<div class="hist-card">
-      <div class="hist-card-head">
-        <span class="hist-card-icon ${sideCls}">${sideLetter}</span>
-        <span class="hist-card-symbol">${displaySymbol(p.symbol)}</span>
-        <span class="hist-card-badge">Perp</span>
-        <span class="hist-card-badge">${marginModeLabel} ${lev}x</span>
-        ${isLiq ? `<span class="hist-card-badge liq">Liquidated</span>` : ''}
-        <span class="hist-card-status">${p.status === 'CLOSED' ? 'Closed' : p.status}</span>
-      </div>
-
-      <div class="hist-card-grid">
-        <div class="hist-card-cell"><label>Realized PNL (USDT)</label><span class="${pnlCls}">${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}</span></div>
-        <div class="hist-card-cell"><label>ROI</label><span class="${pnlCls}">${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%</span></div>
-        <div class="hist-card-cell"><label>Closed Vol (${p.symbol})</label><span>${qtyStr}</span></div>
-        <div class="hist-card-cell"><label>Avg. Entry Price</label><span>${fmtPrice(entry)}</span></div>
-        <div class="hist-card-cell"><label>Avg. Close Price</label><span>${fmtPrice(closePrice)}</span></div>
-        <div class="hist-card-cell"><label>Max OI (${p.symbol})</label><span>${qtyStr}</span></div>
-      </div>
-
-      <div class="hist-card-foot">
-        <span>Opened: ${fmtDate(opened)}</span>
-        <span>Closed${durationLabel}: ${fmtDate(closed)}</span>
-      </div>
-    </div>`;
-  }).join('');
-
-  const hasMore = historyRenderedCount < history.length;
-  const footer = hasMore
-    ? `<div class="hist-load-more"><span class="spinner-inline"></span>Loading more…</div>`
-    : (history.length > HISTORY_PAGE_SIZE ? `<div class="hist-load-more">You've reached the end.</div>` : '');
-
-  document.getElementById('historyCards').innerHTML = cards + footer;
-}
-
-// Triggered on scroll of the History card list — grows the rendered
-// window by HISTORY_PAGE_SIZE once the user nears the bottom.
-function onHistoryScroll() {
-  const el = document.getElementById('historyCards');
-  if (!el) return;
-  const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 60;
-  if (nearBottom && historyRenderedCount < history.length) {
-    historyRenderedCount += HISTORY_PAGE_SIZE;
-    renderHistory();
-  }
-}
-
-function notAvailableYet(label) {
-  // No dedicated toast on this page; a lightweight inline alert keeps
-  // behavior consistent with futures_trade.html without adding new UI.
-  alert(`${label} isn't available yet.`);
-}
-
-async function closePosition(positionId) {
-  try {
-    const r = await fetch(`/api/futures/position/${positionId}/close`, { method: 'POST' });
-    const d = await r.json();
-    if (d.success) { loadPositions(); loadFuturesWallet(); loadHistory(); }
-    else alert(d.message || 'Could not close position.');
-  } catch (e) { alert('Network error while closing position.'); }
-}
-
-/* ═══════════════════════════════════════════════════════
-   LIVE SOCKET — /ws/futures-data (Web_Sockets/futuresLive_ws.js).
-   Same gateway futures_trade.html connects to; this page just consumes
-   fewer of its fields (no order book / chart concerns here).
-   ═══════════════════════════════════════════════════════ */
-let futuresSocket = null;
-let futWsReconnectTimer = null;
-
-function connectFuturesSocket() {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const url = `${proto}://${location.host}/ws/futures-data`;
-  futuresSocket = new WebSocket(url);
-
-  futuresSocket.onopen = () => setLiveStatus('Live');
-  futuresSocket.onerror = () => setLiveStatus('Reconnecting…');
-  futuresSocket.onclose = () => {
-    setLiveStatus('Reconnecting…');
-    clearTimeout(futWsReconnectTimer);
-    futWsReconnectTimer = setTimeout(connectFuturesSocket, 3000);
-  };
-
-  futuresSocket.onmessage = (event) => {
-    let msg;
-    try { msg = JSON.parse(event.data); } catch (e) { return; }
-
-    switch (msg.type) {
-      case 'snapshot': {
-        liveMap = new Map();
-        (msg.positions || []).forEach(snap => {
-          if (!snap || !snap.symbol || !snap.position_side) return;
-          liveMap.set(`${snap.symbol}:${snap.position_side}`, snap);
-        });
-        liveMargin = msg.margin || null;
-        renderWalletStats();
-        renderPositions();
-        break;
-      }
-      case 'liveTick': {
-        if (msg.kind === 'position' && msg.snapshot) {
-          const snap = msg.snapshot;
-          const parts = (snap.position_key || '').split(':');
-          const key = parts.length === 3 ? `${parts[1]}:${parts[2]}` : `${snap.symbol}:${snap.position_side}`;
-          if (snap.status === 'CLOSED') liveMap.delete(key);
-          else liveMap.set(key, snap);
-          renderPositions();
-        } else if (msg.kind === 'margin' && msg.snapshot) {
-          liveMargin = msg.snapshot;
-          renderWalletStats();
-        }
-        break;
-      }
-      case 'trade_update': {
-        // Fill / liquidation / funding happened — re-pull the DB rows.
-        loadPositions();
-        loadFuturesWallet();
-        loadHistory();
-        break;
-      }
-    }
-  };
-}
-
-function setLiveStatus(text) {
-  const dot = document.getElementById('liveDot');
-  const label = document.getElementById('liveLabel');
-  if (dot) dot.classList.toggle('stale', text !== 'Live');
-  if (label) label.textContent = text === 'Live' ? 'Live account feed' : text;
-}
-
-/* ═══════════════════════════════════════════════════════
-   INTERNAL TRANSFER — between this user's own wallets
-   ═══════════════════════════════════════════════════════
-   Backend: POST /api/wallets/transfer (see Wallets/walletTransferService.js)
-   ═══════════════════════════════════════════════════════ */
-const WALLET_ENDPOINTS = {
-  funding: '/api/wallets/funding',
-  spot: '/api/wallets/spot',
-  futures: '/api/wallets/futures',
-};
-
-function openTransferModal() {
-  document.getElementById('transferModalOverlay').classList.add('open');
-  document.getElementById('tr-amount').value = '';
-  document.getElementById('tr-msg').style.display = 'none';
-  updateFromBalanceHint();
-}
-function closeTransferModal() {
-  document.getElementById('transferModalOverlay').classList.remove('open');
-}
-
-async function updateFromBalanceHint() {
-  const type = document.getElementById('tr-from').value;
-  const hint = document.getElementById('tr-from-balance');
-  hint.textContent = 'Available: —';
-  try {
-    const r = await fetch(WALLET_ENDPOINTS[type]);
-    const d = await r.json();
-    if (!d.success) return;
-    // Prefer the live figure for futures (matches what's on-screen);
-    // funding/spot have no live component, so their REST value is exact.
-    const bal = type === 'futures'
-      ? (liveMargin ? liveMargin.available_margin : d.data.availableMargin)
-      : d.data.totalValue;
-    hint.textContent = 'Available: ' + fmtUsd(bal);
-  } catch (e) { /* leave the dash */ }
-}
-
-function showTrMsg(msg, type) {
-  const msgBox = document.getElementById('tr-msg');
-  msgBox.textContent = msg;
-  msgBox.className = 'msg-box ' + type;
-  msgBox.style.display = 'block';
-}
-
-async function submitTransfer() {
-  const fromType = document.getElementById('tr-from').value;
-  const toType   = document.getElementById('tr-to').value;
-  const amount   = parseFloat(document.getElementById('tr-amount').value);
-  const btn      = document.getElementById('tr-submit-btn');
-
-  if (fromType === toType) return showTrMsg('⚠ Choose two different wallets.', 'error');
-  if (!amount || isNaN(amount) || amount <= 0) return showTrMsg('⚠ Enter a valid amount greater than $0.', 'error');
-
-  btn.disabled = true;
-  btn.textContent = 'Transferring…';
-
-  try {
-    const r = await fetch('/api/wallets/transfer', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fromWallet: fromType, toWallet: toType, amount }),
-    });
-    const d = await r.json();
-
-    if (d.success) {
-      showTrMsg('✓ ' + d.message, 'success');
-      document.getElementById('tr-amount').value = '';
-      updateFromBalanceHint();
-      refreshCurrentWallet();
-      setTimeout(closeTransferModal, 1200);
-    } else {
-      showTrMsg('✕ ' + (d.message || 'Transfer failed.'), 'error');
-    }
-  } catch (e) {
-    showTrMsg('✕ Network error. Please try again.', 'error');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Transfer';
-  }
-}
-
-/* This page shows the Futures wallet, so refresh that after a transfer. */
-function refreshCurrentWallet() { loadFuturesWallet(); loadPositions(); loadHistory(); }
-
-document.addEventListener('DOMContentLoaded', () => {
-  loadIdentity();
-  connectFuturesSocket();
-  loadFuturesWallet();
-  loadPositions();
-  loadHistory();
-  // Slow fallback poll, same rationale as futures_trade.html — the live
-  // socket carries the tick-frequency load, this just guards against it
-  // being down.
-  setInterval(loadFuturesWallet, 20000);
-  setInterval(loadPositions, 20000);
-  setInterval(loadHistory, 20000);
-});
+document.addEventListener('DOMContentLoaded',()=>{ident();connect();reload();marks();setTimeout(marks,120);setInterval(loadWallet,20000);setInterval(loadPositions,20000);setInterval(loadHistory,20000)});
 </script>
 </body>
 </html>

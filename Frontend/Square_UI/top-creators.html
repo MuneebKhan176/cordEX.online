@@ -1,476 +1,163 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Top Creators — cordEX</title>
-  <style>
-    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+<html lang="en"><head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="theme-color" content="#040505"/>
+<title>Top Creators — cordEX</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#040505;--s2:#101313;--b:#1a1f1e;--b2:#283030;--t1:#d5dcda;--t2:#9ba5a2;--t3:#636e6b;--g:#19d98b;--red:#ff4d5e;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ease:cubic-bezier(.22,1,.36,1);--sw:250px}
+html{scroll-behavior:smooth}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:#fff;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;padding-left:var(--sw)}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/26px 26px;pointer-events:none}
+button,input,textarea{font-family:inherit}a{color:inherit}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;transition:transform .4s var(--ease)}
+.side{position:fixed;left:0;top:0;bottom:0;width:var(--sw);border-right:1px solid var(--b);background:var(--bg);z-index:250;display:flex;flex-direction:column;padding:22px 14px;overflow-y:auto;transition:transform .45s var(--ease)}
+.logo{font-size:1.25rem;font-weight:500;letter-spacing:-.4px;text-decoration:none;display:inline-flex;align-items:center;gap:9px;padding:0 10px 22px}
+.logo svg{width:26px;height:26px;transition:transform .6s var(--ease)}.logo:hover svg{transform:rotate(180deg)}.logo b{font-weight:800;color:var(--g)}
+.nav{display:flex;flex-direction:column;flex:1}
+.gl{font:600 .68rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--t3);padding:18px 14px 6px}
+.sl{position:relative;display:flex;align-items:center;gap:13px;height:42px;padding:0 14px;border-radius:10px;color:var(--t2);font-size:.9rem;font-weight:500;text-decoration:none;transition:color .25s,background .25s}
+.sl:hover,.sl.on{color:#fff}.sl:hover .ic{transform:translateX(3px)}
+.sl.on{background:rgba(255,255,255,.05)}.sl.on::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--g)}.sl.on .ic{color:var(--g)}
+.sl.out{margin-top:auto}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);opacity:0;pointer-events:none;transition:opacity .35s;z-index:240}
+.bar{position:sticky;top:0;z-index:200;height:68px;padding:0 32px;display:flex;align-items:center;gap:14px;background:rgba(4,5,5,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
+.bar h1{font-size:1.2rem;font-weight:700;letter-spacing:-.03em}
+.av{width:40px;height:40px;border-radius:50%;background:var(--g);color:#02150d;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.8rem;text-decoration:none;overflow:hidden;flex-shrink:0;margin-left:auto;transition:box-shadow .25s}
+.av:hover{box-shadow:0 0 0 3px rgba(25,217,139,.3)}.av img{width:100%;height:100%;object-fit:cover}
+.burger{display:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--b2);background:none;color:#fff;cursor:pointer;align-items:center;justify-content:center}
+main{max-width:860px;margin:0 auto;padding:36px 32px 80px}
+.st{animation:up .7s var(--ease) both;animation-delay:calc(var(--i,0)*70ms)}
+@keyframes up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.display{font-size:clamp(2.2rem,5vw,3.4rem);font-weight:800;letter-spacing:-.05em;line-height:1.02}
+.lab{font:600 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--t3)}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:11px 22px;border-radius:100px;font-size:.86rem;font-weight:600;text-decoration:none;border:1px solid var(--b2);color:#e6ebea;background:transparent;cursor:pointer;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .3s,border-color .2s,background .2s,color .2s}
+.btn:hover{border-color:#5b6663;background:rgba(255,255,255,.04)}.btn:active{transform:scale(.96)}
+.btn.p{background:var(--g);border-color:var(--g);color:#02150d;font-weight:700}.btn.p:hover{background:#3df0a5;box-shadow:0 8px 36px rgba(25,217,139,.3)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.28);transform:scale(0);animation:rip .6s linear;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+.empty{padding:60px 0;text-align:center;color:var(--t3);font-size:.92rem;border-top:1px solid var(--b)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--b2);border-top-color:var(--g);border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,20px);padding:12px 20px;border-radius:100px;font-size:.86rem;font-weight:600;border:1px solid var(--b2);background:#0a0c0c;opacity:0;pointer-events:none;transition:opacity .3s,transform .4s var(--ease);z-index:400}
+.toast.show{opacity:1;transform:translate(-50%,0)}.toast.success,.toast.info{border-color:var(--g)}.toast.error{border-color:var(--red);color:var(--red)}
+.avt{border-radius:50%;background:var(--g);color:#02150d;display:flex;align-items:center;justify-content:center;font-weight:800;overflow:hidden;flex-shrink:0}.avt img{width:100%;height:100%;object-fit:cover}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--b2);border-radius:99px}
+@media(max-width:860px){
+ body{padding-left:0}
+ .side{transform:translateX(-102%);width:min(290px,84vw);box-shadow:20px 0 60px rgba(0,0,0,.6)}
+ body.mo .side{transform:none}body.mo .overlay{opacity:1;pointer-events:auto}body.mo{overflow:hidden}
+ .burger{display:flex}.bar{padding:0 14px;height:60px}main{padding:24px 16px 60px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
-    :root {
-      --bg:        #000000;
-      --surface:   #0a0a0a;
-      --surface2:  #111111;
-      --surface3:  #161616;
-      --border:    #1a1a1a;
-      --border2:   #222222;
-      --text:      #ffffff;
-      --text-2:    #888888;
-      --text-3:    #444444;
-      --blue:      #3b82f6;
-      --blue-dim:  rgba(59,130,246,0.12);
-      --green:     #22c55e;
-      --red:       #ef4444;
-      --gold:      #f0b90b;
-      --shadow-card: 0 1px 0 rgba(255,255,255,0.02) inset, 0 16px 40px -22px rgba(0,0,0,0.65);
-      --ease: cubic-bezier(.16,1,.3,1);
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background:
-        radial-gradient(900px 500px at 15% -10%, rgba(59,130,246,0.07), transparent 60%),
-        radial-gradient(700px 420px at 100% 0%, rgba(240,185,11,0.04), transparent 55%),
-        var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-    }
-
-    .topnav {
-      height: 60px;
-      background: rgba(0,0,0,0.9);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      padding: 0 24px;
-      gap: 16px;
-      position: sticky;
-      top: 0;
-      z-index: 200;
-      backdrop-filter: blur(12px);
-    }
-    .topnav-logo {
-      font-size: 1.15rem;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      background: linear-gradient(90deg,#fff 0%,#93c5fd 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      text-decoration: none;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-shrink: 0;
-    }
-    .topnav-logo-dot {
-      width: 7px; height: 7px;
-      background: var(--blue);
-      border-radius: 50%;
-      -webkit-text-fill-color: initial;
-      flex-shrink: 0;
-    }
-    .topnav-right { margin-left: auto; display:flex; align-items:center; gap:10px; }
-    .nav-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 14px; border-radius: 7px;
-      font-size: .82rem; font-weight: 600; text-decoration: none;
-      border: 1px solid var(--border2); color: var(--text-2);
-      background: transparent; cursor: pointer; transition: all .18s;
-    }
-    .nav-pill:hover { color:#fff; border-color:#444; background: var(--surface2); }
-
-    .page {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 32px 24px 64px;
-    }
-    .page-title {
-      font-size: 1.55rem; font-weight: 800; letter-spacing: -.6px; margin-bottom: 4px;
-      background: linear-gradient(90deg, #fff 20%, #f0b90b 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .page-sub { font-size: .83rem; color: var(--text-2); margin-bottom: 26px; }
-    .page-sub code {
-      background: var(--surface2); border: 1px solid var(--border2);
-      border-radius: 4px; padding: 1px 6px; font-size: .78rem; color: var(--blue);
-    }
-
-    .loading-state { text-align:center; padding:40px; color:var(--text-3); font-size:.85rem; }
-    .empty-state {
-      background: var(--surface); border: 1px dashed var(--border2);
-      border-radius: 10px; padding: 36px 20px; text-align:center;
-      color: var(--text-3); font-size:.86rem;
-    }
-    .spinner-inline {
-      display:inline-block; width:14px; height:14px;
-      border:2px solid var(--border2); border-top-color: var(--blue);
-      border-radius:50%; animation: spin .7s linear infinite;
-      vertical-align:middle; margin-right:6px;
-    }
-    @keyframes spin { to { transform:rotate(360deg); } }
-
-    #creatorsList { display:flex; flex-direction:column; gap:10px; }
-
-    .creator-card {
-      background: linear-gradient(180deg, var(--surface2) 0%, var(--surface) 70%);
-      border: 1px solid var(--border);
-      border-radius: 14px; padding: 16px 18px;
-      display: flex; align-items: center; gap: 14px;
-      box-shadow: var(--shadow-card);
-      transition: border-color .2s, transform .2s var(--ease);
-    }
-    .creator-card:hover { border-color: var(--border2); transform: translateY(-2px); }
-
-    .rank-badge {
-      width: 30px; height: 30px; border-radius: 8px; flex-shrink:0;
-      display:flex; align-items:center; justify-content:center;
-      font-size:.78rem; font-weight:800;
-      background: var(--surface2); border: 1px solid var(--border2); color: var(--text-2);
-    }
-    .rank-badge.gold   { background: rgba(240,185,11,.12); border-color: rgba(240,185,11,.3);  color: var(--gold); box-shadow: 0 0 0 3px rgba(240,185,11,.08); }
-    .rank-badge.silver { background: rgba(200,200,200,.1); border-color: rgba(200,200,200,.3); color: #cfcfcf; }
-    .rank-badge.bronze { background: rgba(205,127,50,.12); border-color: rgba(205,127,50,.3);  color: #cd7f32; }
-
-    .creator-avatar {
-      width: 48px; height: 48px; border-radius: 50%; flex-shrink:0; overflow:hidden;
-      background: linear-gradient(135deg,#3b82f6,#1d4ed8);
-      display:flex; align-items:center; justify-content:center;
-      font-size:.95rem; font-weight:700; color:#fff;
-      border: 2px solid var(--border2);
-    }
-    .creator-avatar img { width:100%; height:100%; object-fit:cover; }
-
-    .creator-info { flex:1; min-width:0; }
-    .creator-name { font-size:.92rem; font-weight:700; display:flex; align-items:center; gap:6px; }
-    .verified-badge { color: var(--blue); font-size:.8rem; }
-    .creator-username { font-size:.78rem; color:var(--text-2); margin-top:1px; }
-    .creator-bio {
-      font-size:.78rem; color:var(--text-3); margin-top:4px;
-      white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:360px;
-    }
-
-    .creator-stats { display:flex; gap:18px; flex-shrink:0; }
-    .creator-stat { text-align:center; }
-    .creator-stat .num { font-size:.9rem; font-weight:700; color:#fff; transition: color .3s; }
-    .creator-stat .num.bump { color: var(--blue); }
-    .creator-stat .label { font-size:.65rem; color:var(--text-3); text-transform:uppercase; letter-spacing:.05em; }
-
-    .follow-btn {
-      padding: 8px 18px; border-radius: 8px; font-size: .8rem; font-weight: 700;
-      cursor: pointer; border: 1px solid var(--blue);
-      background: linear-gradient(135deg, var(--blue), #2563eb); color:#fff;
-      box-shadow: 0 6px 16px -6px rgba(59,130,246,.55);
-      transition: all .15s var(--ease); flex-shrink:0; min-width:96px;
-    }
-    .follow-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -6px rgba(59,130,246,.65); }
-    .follow-btn.following {
-      background: transparent; border: 1px solid var(--border2); color: var(--text-2);
-    }
-    .follow-btn.following:hover { border-color: var(--red); color: var(--red); }
-    .follow-btn:disabled { opacity:.5; cursor:not-allowed; }
-    .follow-btn.self { background: var(--surface2); border-color: var(--border2); color: var(--text-3); cursor:default; }
-    .follow-btn.self:hover { opacity:1; border-color: var(--border2); color: var(--text-3); }
-
-    .toast {
-      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-      background: var(--surface2); border: 1px solid var(--border2);
-      border-radius: 8px; padding: 10px 18px; font-size:.82rem;
-      display:none; z-index:400; box-shadow: 0 8px 24px rgba(0,0,0,.5);
-    }
-    .toast.error { border-color: rgba(239,68,68,.3); color: var(--red); }
-    .toast.success { border-color: rgba(34,197,94,.3); color: var(--green); }
-    .toast.info { border-color: rgba(59,130,246,.3); color: var(--blue); }
-
-    ::-webkit-scrollbar { width:5px; }
-    ::-webkit-scrollbar-track { background:transparent; }
-    ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:99px; }
-
-    @media(max-width:640px) {
-      .creator-card { flex-wrap:wrap; }
-      .creator-stats { display:none; }
-      .creator-bio { max-width:220px; }
-    }
-  </style>
-</head>
-<body>
-
-<header class="topnav">
-  <a href="/dashboard" class="topnav-logo">
-    <span class="topnav-logo-dot"></span>cordEX
-  </a>
-  <div class="topnav-right">
-    <a href="/dashboard" class="nav-pill">← Back to Dashboard</a>
-  </div>
-</header>
-
-<div class="page">
-  <div class="page-title">🏆 Top Creators</div>
-  <div class="page-sub">
-    The 10 most-followed creators on cordEX.
-  </div>
-
-  <div id="creatorsList">
-    <div class="loading-state"><span class="spinner-inline"></span>Loading top creators…</div>
-  </div>
-</div>
-
-<div class="toast" id="toast"></div>
-
+.cr{position:relative;display:grid;grid-template-columns:70px 50px minmax(0,1fr) auto auto;gap:18px;align-items:center;padding:20px 8px;border-bottom:1px solid var(--b);transition:background .25s,padding .4s var(--ease)}
+.cr::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--g);transform:scaleY(0);transition:transform .4s var(--ease)}
+.cr:hover{background:rgba(255,255,255,.03);padding-left:18px}.cr:hover::before{transform:scaleY(1)}
+.rk{font:700 2.6rem/1 var(--mono);letter-spacing:-.06em;color:transparent;-webkit-text-stroke:1px var(--b2);transition:-webkit-text-stroke-color .3s}
+.cr:hover .rk{-webkit-text-stroke-color:var(--g)}
+.rk.r1{color:var(--g);-webkit-text-stroke:0}.rk.r3{-webkit-text-stroke-color:#3a5a4e}
+.cr .avt{width:50px;height:50px;font-size:.9rem}
+.nm{font-weight:700;letter-spacing:-.02em}.un{font:.74rem var(--mono);color:var(--t3);margin-top:2px}
+.bio{font-size:.82rem;color:var(--t2);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+.stats{display:flex;gap:26px;text-align:right}.stats b{display:block;font:600 1.3rem var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums;transition:color .3s}.stats b.bump{color:var(--g)}
+.stats .lab{font-size:.62rem;margin-top:3px}
+.fb{min-width:104px;padding:10px 18px;border-radius:100px;border:1px solid var(--g);background:var(--g);color:#02150d;font:700 .82rem inherit;cursor:pointer;transition:transform .25s var(--ease),background .25s,color .25s,border-color .25s}
+.fb:hover{background:#3df0a5}.fb:active{transform:scale(.95)}.fb:disabled{opacity:.5;cursor:wait}
+.fb .t2{display:none}.fb.on{background:transparent;border-color:var(--b2);color:var(--t2)}
+.fb.on:hover{border-color:var(--red);color:var(--red)}.fb.on:hover .t1{display:none}.fb.on:hover .t2{display:inline}
+.you{min-width:104px;text-align:center;font:600 .74rem var(--mono);color:var(--t3);letter-spacing:.1em;text-transform:uppercase}
+@media(max-width:700px){.cr{grid-template-columns:44px 42px minmax(0,1fr) auto;gap:12px}.rk{font-size:1.8rem}.stats .ps,.bio{display:none}.cr .avt{width:42px;height:42px}.fb,.you{min-width:90px}}
+</style>
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></symbol>
+<symbol id="i-mkt" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 7 8 3 10.5 3S12 7 12 7zM12 7c3 0 4-4 1.5-4S12 7 12 7z"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.5-6 8-6s8 2 8 6"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 .5c0 1.5-2.5 2-2.5 3.5M12 17v.01"/></symbol>
+<symbol id="i-spot" viewBox="0 0 24 24"><path d="M7 4v16M5 8h4v7H5zM17 2v17M15 6h4v8h-4z"/></symbol>
+<symbol id="i-fut" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2zM4 7l12-3v3M16 14h2"/></symbol>
+<symbol id="i-sq" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM8 12a2 2 0 100-4 2 2 0 000 4zM5 16c0-1.5 1.5-2 3-2s3 .5 3 2M14 9h4M14 13h4"/></symbol>
+<symbol id="i-cup" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4v1a3 3 0 004 3M16 6h4v1a3 3 0 01-4 3M12 14v4M8 20h8"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.6-7 10-7 10z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z"/></symbol>
+<symbol id="i-mark" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></symbol>
+<symbol id="i-img" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM21 16l-5-5-9 8"/></symbol>
+<symbol id="i-vid" viewBox="0 0 24 24"><path d="M3 6h12v12H3zM15 10l6-3v10l-6-3"/></symbol>
+<symbol id="i-smile" viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM8 14c1 1.3 2.3 2 4 2s3-.7 4-2M9 9.5v.01M15 9.5v.01"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-follow" viewBox="0 0 24 24"><path d="M15 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M8.5 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M16 11h6"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 016 6v4"/></symbol>
+<symbol id="i-at" viewBox="0 0 24 24"><path d="M16 12a4 4 0 11-8 0 4 4 0 018 0zM16 12v1.5a2.5 2.5 0 005 0V12a9 9 0 10-3.5 7.1"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+</defs></svg>
+<div class="overlay" onclick="menu(0)"></div>
+<aside class="side"><a href="/dashboard" class="logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.5 7.2A8 8 0 1 0 18.5 16.8" stroke="#19d98b" stroke-width="2.6" stroke-linecap="round"/><path d="M12 12h8.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><span>cord<b>EX</b></span></a><nav class="nav"><div class="gl">Dashboard</div><a class="sl" href="/dashboard#overview"><svg class="ic"><use href="#i-home"/></svg>Overview</a><a class="sl" href="/dashboard#market"><svg class="ic"><use href="#i-mkt"/></svg>Markets</a><a class="sl" href="/dashboard#transfer"><svg class="ic"><use href="#i-send"/></svg>Transfer</a><a class="sl" href="/dashboard#demo"><svg class="ic"><use href="#i-gift"/></svg>Demo funds</a><a class="sl" href="/dashboard#account"><svg class="ic"><use href="#i-user"/></svg>Account</a><div class="gl">Trade</div><a class="sl" href="/spot-trade"><svg class="ic"><use href="#i-spot"/></svg>Spot</a><a class="sl" href="/futures-trade"><svg class="ic"><use href="#i-fut"/></svg>Futures</a><a class="sl" href="/funding-wallet"><svg class="ic"><use href="#i-wallet"/></svg>Wallets</a><div class="gl">Social</div><a class="sl" href="/crypto-square"><svg class="ic"><use href="#i-sq"/></svg>Crypto Square</a><a class="sl" href="/chat"><svg class="ic"><use href="#i-chat"/></svg>Live chat</a><a class="sl" href="/profile"><svg class="ic"><use href="#i-id"/></svg>Profile</a><a class="sl on" href="/top-creators"><svg class="ic"><use href="#i-cup"/></svg>Top creators</a><a class="sl" href="/notifications"><svg class="ic"><use href="#i-bell"/></svg>Notifications</a><div class="gl">Help</div><a class="sl" href="/dashboard#support"><svg class="ic"><use href="#i-help"/></svg>Support</a><a class="sl out" href="/logout"><svg class="ic"><use href="#i-out"/></svg>Log out</a></nav></aside>
+<header class="bar"><button class="burger" aria-label="Open menu" onclick="menu()"><svg class="ic"><use href="#i-menu"/></svg></button><h1>Top creators</h1><a href="/profile" class="av" id="avatarEl" title="Profile">··</a></header>
+<main><div class="st"><p class="lab" style="margin-bottom:14px">Leaderboard</p><h2 class="display">Most followed<br/>on cordEX.</h2></div><div id="creatorsList" style="margin-top:44px;border-top:1px solid var(--b)"><p class="empty"><span class="spin"></span>Loading top creators…</p></div></main>
+<div class="toast" id="toast" role="status"></div>
 <script>
-/* ═══════════════════════════════════════════════════════
-   STATE
-   ═══════════════════════════════════════════════════════ */
-let creators = [];
-let myUsername = null; // PHASE 11 Part 1 — filled in by connectSocialSocket()
-
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str ?? '';
-  return div.innerHTML;
-}
-
-function cssEscape(str) {
-  return window.CSS && CSS.escape ? CSS.escape(str) : String(str).replace(/["\\]/g, '\\$&');
-}
-
-function initials(name) {
-  return (name || '?').slice(0, 2).toUpperCase();
-}
-
-function rankClass(rank) {
-  if (rank === 1) return 'gold';
-  if (rank === 2) return 'silver';
-  if (rank === 3) return 'bronze';
-  return '';
-}
-
-async function safeParseJson(res) {
-  const contentType = res.headers.get('content-type') || '';
-  if (!contentType.includes('application/json')) {
-    return { success: false, message: `Unexpected server response (status ${res.status}). Please try again.` };
-  }
-  try { return await res.json(); }
-  catch { return { success: false, message: 'Unexpected server response. Please try again.' }; }
-}
-
-/* ═══════════════════════════════════════════════════════
-   LOAD TOP CREATORS
-   ═══════════════════════════════════════════════════════ */
-async function loadTopCreators() {
-  const container = document.getElementById('creatorsList');
-  try {
-    const r = await fetch('/api/top-creators');
-    const d = await safeParseJson(r);
-
-    if (!d.success) {
-      if (r.status === 401) { window.location.href = '/login'; return; }
-      container.innerHTML = `<div class="empty-state">${escapeHtml(d.message || 'Failed to load top creators.')}</div>`;
-      return;
-    }
-
-    creators = d.data.creators || [];
-    renderCreators();
-
-  } catch (e) {
-    console.error('loadTopCreators error:', e);
-    container.innerHTML = `<div class="empty-state">Network error while loading top creators.</div>`;
-  }
-}
-
-function renderCreators() {
-  const container = document.getElementById('creatorsList');
-
-  if (!creators.length) {
-    container.innerHTML = `<div class="empty-state">No creators yet — be the first to build a following!</div>`;
-    return;
-  }
-
-  container.innerHTML = creators.map(c => {
-    const avatarHtml = c.avatarUrl
-      ? `<img src="${c.avatarUrl}" alt="avatar"/>`
-      : initials(c.displayName || c.username);
-
-    let btnHtml;
-    if (c.isSelf) {
-      btnHtml = `<button class="follow-btn self" disabled>You</button>`;
-    } else if (c.isFollowing) {
-      btnHtml = `<button class="follow-btn following" data-username="${escapeHtml(c.username)}" onclick="handleUnfollow(this)">UnFollow</button>`;
-    } else {
-      btnHtml = `<button class="follow-btn" data-username="${escapeHtml(c.username)}" onclick="handleFollow(this)">Follow</button>`;
-    }
-
-    return `
-      <div class="creator-card" id="creator-${escapeHtml(c.username)}">
-        <div class="rank-badge ${rankClass(c.rank)}">#${c.rank}</div>
-        <div class="creator-avatar">${avatarHtml}</div>
-        <div class="creator-info">
-          <div class="creator-name">
-            ${escapeHtml(c.displayName)}
-          </div>
-          <div class="creator-username">@${escapeHtml(c.username)}</div>
-          ${c.bio ? `<div class="creator-bio">${escapeHtml(c.bio)}</div>` : ''}
-        </div>
-        <div class="creator-stats">
-          <div class="creator-stat"><div class="num" data-username="${escapeHtml(c.username)}">${c.followersCount}</div><div class="label">Followers</div></div>
-          <div class="creator-stat"><div class="num">${c.postsCount}</div><div class="label">Posts</div></div>
-        </div>
-        ${btnHtml}
-      </div>`;
-  }).join('');
-}
-
-/* ═══════════════════════════════════════════════════════
-   FOLLOW / UNFOLLOW
-   ═══════════════════════════════════════════════════════ */
-async function handleFollow(btn) {
-  const username = btn.dataset.username;
-  btn.disabled = true;
-  const originalText = btn.textContent;
-  btn.textContent = 'Following…';
-
-  try {
-    const r = await fetch('/api/follow', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username }),
-    });
-    const d = await safeParseJson(r);
-
-    if (d.success) {
-      updateLocalFollowState(username, true, d.data?.followersCount);
-      renderCreators();
-      showToast(`You're now following @${username}`, 'success');
-    } else {
-      showToast(d.message || 'Failed to follow user.', 'error');
-      btn.disabled = false;
-      btn.textContent = originalText;
-    }
-  } catch (e) {
-    showToast('Network error. Please try again.', 'error');
-    btn.disabled = false;
-    btn.textContent = originalText;
-  }
-}
-
-async function handleUnfollow(btn) {
-  const username = btn.dataset.username;
-  btn.disabled = true;
-  const originalText = btn.textContent;
-  btn.textContent = 'Unfollowing…';
-
-  try {
-    const r = await fetch('/api/unfollow', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username }),
-    });
-    const d = await safeParseJson(r);
-
-    if (d.success) {
-      updateLocalFollowState(username, false, d.data?.followersCount);
-      renderCreators();
-      showToast(`You unfollowed @${username}`, 'success');
-    } else {
-      showToast(d.message || 'Failed to unfollow user.', 'error');
-      btn.disabled = false;
-      btn.textContent = originalText;
-    }
-  } catch (e) {
-    showToast('Network error. Please try again.', 'error');
-    btn.disabled = false;
-    btn.textContent = originalText;
-  }
-}
-
-function updateLocalFollowState(username, isFollowing, newFollowersCount) {
-  const c = creators.find(x => x.username === username);
-  if (!c) return;
-  c.isFollowing = isFollowing;
-  if (typeof newFollowersCount === 'number') c.followersCount = newFollowersCount;
-}
-
-/* ═══════════════════════════════════════════════════════
-   TOAST
-   ═══════════════════════════════════════════════════════ */
-let toastTimer = null;
-function showToast(msg, type) {
-  const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = 'toast ' + type;
-  el.style.display = 'block';
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3000);
-}
-
-/* ═══════════════════════════════════════════════════════
-   PHASE 11 Part 1 — REAL-TIME SOCIAL SOCKET
-   ═══════════════════════════════════════════════════════
-   The only event relevant on this page is `new_follower` — if the row
-   for "me" happens to be visible in this top-10 list, bump its follower
-   count live; either way, show a toast so the moment isn't missed.
-   ═══════════════════════════════════════════════════════ */
-let socialSocket = null;
-let socialReconnectTimer = null;
-
-async function connectSocialSocket() {
-  try {
-    const r = await fetch('/api/ws-token');
-    const d = await r.json();
-    if (!d.success) return;
-
-    myUsername = d.data.username;
-
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const url = `${proto}://${location.host}/ws/social?token=${encodeURIComponent(d.data.token)}`;
-    socialSocket = new WebSocket(url);
-
-    socialSocket.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        if (msg.event === 'new_follower') onLiveNewFollower(msg.data);
-      } catch (e) { /* ignore malformed frame */ }
-    };
-
-    socialSocket.onclose = () => {
-      clearTimeout(socialReconnectTimer);
-      socialReconnectTimer = setTimeout(connectSocialSocket, 4000);
-    };
-
-    socialSocket.onerror = () => { /* onclose handles reconnect */ };
-
-  } catch (e) {
-    clearTimeout(socialReconnectTimer);
-    socialReconnectTimer = setTimeout(connectSocialSocket, 4000);
-  }
-}
-
-function onLiveNewFollower(data) {
-  const { actorUsername, followersCount } = data;
-
-  if (myUsername) {
-    const myRow = creators.find(c => c.username === myUsername);
-    if (myRow) {
-      myRow.followersCount = followersCount;
-      const el = document.querySelector(`.creator-stat .num[data-username="${cssEscape(myUsername)}"]`);
-      if (el) {
-        el.textContent = followersCount;
-        el.classList.add('bump');
-        setTimeout(() => el.classList.remove('bump'), 900);
-      }
-    }
-  }
-
-  showToast(`${actorUsername} started following you`, 'info');
-}
-
-/* ═══════════════════════════════════════════════════════
-   INIT
-   ═══════════════════════════════════════════════════════ */
-document.addEventListener('DOMContentLoaded', () => {
-  loadTopCreators();
-  connectSocialSocket(); // PHASE 11 Part 1
-});
+const $=id=>document.getElementById(id),Q=s=>document.querySelectorAll(s);
+const esc=s=>{const d=document.createElement('div');d.textContent=s??'';return d.innerHTML};
+const fmt=n=>{n=Number(n)||0;return n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(n)};
+const ini=s=>(s||'?').slice(0,2).toUpperCase();
+const ic=n=>'<svg class="ic"><use href="#i-'+n+'"/></svg>';
+async function jf(url,opt){const r=await fetch(url,opt);let d;
+  if(!(r.headers.get('content-type')||'').includes('application/json'))d={success:false,message:'Unexpected server response (status '+r.status+'). Please try again.'};
+  else{try{d=await r.json()}catch(_){d={success:false,message:'Unexpected server response. Please try again.'}}}
+  d._status=r.status;return d}
+const post=(url,body)=>jf(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+function menu(f){document.body.classList.toggle('mo',f===undefined?undefined:!!f)}
+addEventListener('keydown',e=>{if(e.key==='Escape')menu(0)});
+matchMedia('(max-width:860px)').addEventListener('change',()=>menu(0));
+let toastT;function toast(m,t){const e=$('toast');e.textContent=m;e.className='toast show '+(t||'');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),3000)}
+document.addEventListener('click',e=>{const b=e.target.closest('.btn');if(!b)return;const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height),o=document.createElement('span');
+  o.className='ripple';o.style.cssText='width:'+s+'px;height:'+s+'px;left:'+(e.clientX-r.left-s/2)+'px;top:'+(e.clientY-r.top-s/2)+'px';b.appendChild(o);setTimeout(()=>o.remove(),600)});
+fetch('/api/dashboard').then(r=>r.json()).then(d=>{if(!d.success)return;const u=d.data.user,sp=d.data.socialProfile,a=$('avatarEl');
+  if(sp&&sp.avatarUrl)a.innerHTML='<img src="'+sp.avatarUrl+'" alt="avatar"/>';else a.textContent=ini(u.username)}).catch(()=>{});
+function cu(el,to){const t0=performance.now();(function f(t){const k=Math.min((t-t0)/900,1);el.textContent=fmt(Math.round(to*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f)})(t0)}
 </script>
-</body>
-</html>
+<script>
+let creators=[],myUsername=null,first=true;
+const rc=r=>r===1?'r1':r<=3?'r3':'';
+async function load(){const box=$('creatorsList');
+  try{const d=await jf('/api/top-creators');
+    if(!d.success){if(d._status===401){location.href='/login';return}box.innerHTML='<p class="empty">'+esc(d.message||'Failed to load top creators.')+'</p>';return}
+    creators=d.data.creators||[];render()}
+  catch(e){console.error(e);box.innerHTML='<p class="empty">Network error while loading top creators.</p>'}}
+function render(){const box=$('creatorsList');
+  if(!creators.length){box.innerHTML='<p class="empty">No creators yet. Be the first to build a following.</p>';return}
+  const anim=first;
+  box.innerHTML=creators.map((c,i)=>{
+    const av=c.avatarUrl?'<img src="'+c.avatarUrl+'" alt="avatar"/>':ini(c.displayName||c.username);
+    const btn=c.isSelf?'<span class="you">You</span>':'<button class="fb'+(c.isFollowing?' on':'')+'" data-u="'+esc(c.username)+'" onclick="toggleF(this)"><span class="t1">'+(c.isFollowing?'Following':'Follow')+'</span><span class="t2">Unfollow</span></button>';
+    return '<div class="cr'+(anim?' st':'')+'" style="--i:'+i+'" id="creator-'+esc(c.username)+'"><div class="rk '+rc(c.rank)+'">'+String(c.rank).padStart(2,'0')+'</div><div class="avt">'+av+'</div><div style="min-width:0"><div class="nm">'+esc(c.displayName)+'</div><div class="un">@'+esc(c.username)+'</div>'+(c.bio?'<div class="bio">'+esc(c.bio)+'</div>':'')+'</div><div class="stats"><div><b class="fc" data-u="'+esc(c.username)+'" data-to="'+c.followersCount+'">'+(anim?0:fmt(c.followersCount))+'</b><div class="lab">Followers</div></div><div class="ps"><b>'+fmt(c.postsCount)+'</b><div class="lab">Posts</div></div></div>'+btn+'</div>'}).join('');
+  first=false;if(anim)Q('.fc').forEach(el=>cu(el,+el.dataset.to))}
+async function toggleF(btn){
+  const u=btn.dataset.u,c=creators.find(x=>x.username===u),follow=!c.isFollowing;btn.disabled=true;
+  try{const d=await post(follow?'/api/follow':'/api/unfollow',{username:u});
+    if(d.success){c.isFollowing=follow;if(typeof d.data?.followersCount==='number')c.followersCount=d.data.followersCount;render();toast(follow?"You're now following @"+u:'You unfollowed @'+u,'success')}
+    else{toast(d.message||'Action failed.','error');btn.disabled=false}}
+  catch(e){toast('Network error. Please try again.','error');btn.disabled=false}}
+let sock=null,rt=null;
+async function connectSocial(){try{const d=await(await fetch('/api/ws-token')).json();if(!d.success)return;myUsername=d.data.username;
+  sock=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws/social?token='+encodeURIComponent(d.data.token));
+  sock.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.event==='new_follower')live(m.data)}catch(e){}};
+  sock.onclose=()=>{clearTimeout(rt);rt=setTimeout(connectSocial,4000)}}catch(e){clearTimeout(rt);rt=setTimeout(connectSocial,4000)}}
+function live(d){if(myUsername){const row=creators.find(c=>c.username===myUsername);if(row){row.followersCount=d.followersCount;
+  const el=document.querySelector('.fc[data-u="'+(window.CSS&&CSS.escape?CSS.escape(myUsername):myUsername)+'"]');if(el){el.textContent=fmt(d.followersCount);el.classList.add('bump');setTimeout(()=>el.classList.remove('bump'),900)}}}
+  toast(d.actorUsername+' started following you','info')}
+load();connectSocial();
+</script>
+</body></html>

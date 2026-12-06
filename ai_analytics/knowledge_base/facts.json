@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "origins": ["user_statement", "faq_source", "application_data"],
+  "facts": [
+    {"id": "transfer_failed", "type": "observable", "allowed_origins": ["user_statement"], "description": "A user-to-user transfer was rejected or did not complete."},
+    {"id": "insufficient_available_balance", "type": "observable", "allowed_origins": ["user_statement"], "description": "The user states their available balance was lower than the transfer amount."},
+    {"id": "recipient_account_invalid", "type": "observable", "allowed_origins": ["user_statement"], "description": "The recipient account number is wrong, nonexistent or could not be found."},
+    {"id": "transfer_to_self", "type": "observable", "allowed_origins": ["user_statement"], "description": "The user tried to transfer funds to their own account number."},
+
+    {"id": "order_not_executed", "type": "observable", "allowed_origins": ["user_statement"], "description": "An order was submitted but has not executed."},
+    {"id": "order_has_target_price", "type": "observable", "allowed_origins": ["user_statement"], "description": "The order specifies a target (limit) price."},
+    {"id": "limit_price_not_reached", "type": "observable", "allowed_origins": ["user_statement"], "description": "The market price has not reached the order's limit price."},
+    {"id": "insufficient_market_liquidity", "type": "observable", "allowed_origins": ["user_statement"], "description": "There is not enough compatible market liquidity for the order."},
+    {"id": "order_status_unknown", "type": "observable", "allowed_origins": ["user_statement"], "description": "The user does not know the current status of an order."},
+
+    {"id": "position_open", "type": "observable", "allowed_origins": ["application_data"], "description": "The user has at least one open Futures position (from authenticated application data)."},
+    {"id": "stop_loss_missing", "type": "observable", "allowed_origins": ["application_data"], "description": "An open Futures position explicitly reports stop_loss = null (from authenticated application data)."},
+    {"id": "take_profit_missing", "type": "observable", "allowed_origins": ["application_data"], "description": "An open Futures position explicitly reports take_profit = null (from authenticated application data)."},
+
+    {"id": "likely_insufficient_funds", "type": "derived", "allowed_origins": [], "description": "The transfer most likely failed because available funds were too low."},
+    {"id": "check_available_balance", "type": "derived", "allowed_origins": [], "description": "Advice: check the available (not total) balance before retrying."},
+    {"id": "verify_recipient_account", "type": "derived", "allowed_origins": [], "description": "Advice: verify the recipient account number."},
+    {"id": "self_transfer_not_supported", "type": "derived", "allowed_origins": [], "description": "Transfers to your own account are not supported."},
+    {"id": "stop_loss_not_configured", "type": "derived", "allowed_origins": [], "description": "An open position has no stop loss configured."},
+    {"id": "take_profit_not_configured", "type": "derived", "allowed_origins": [], "description": "An open position has no take profit configured."},
+    {"id": "no_exit_orders_configured", "type": "derived", "allowed_origins": [], "description": "An open position has neither stop loss nor take profit configured."},
+    {"id": "order_waiting_for_price", "type": "derived", "allowed_origins": [], "description": "The order is waiting for the market to reach its target price."},
+    {"id": "order_waiting_for_liquidity", "type": "derived", "allowed_origins": [], "description": "The order is waiting for enough compatible market liquidity."},
+    {"id": "check_order_status_in_open_orders", "type": "derived", "allowed_origins": [], "description": "Advice: check the order status in the open orders / history views."}
+  ]
+}

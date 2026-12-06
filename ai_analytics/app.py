@@ -2,20 +2,46 @@ import hmac
 import logging
 import time
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import tools
 from .config import settings
 from .db import GENERIC_ERROR, ToolError
+from .reasoning import (
+    InvalidFactError,
+    KnowledgeBase,
+    KnowledgeBaseError,
+    forward_chain,
+    load_knowledge_base,
+)
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
 )
 log = logging.getLogger("ai_analytics.app")
+
+# ── Knowledge-based reasoning (forward chaining) ─────────────────────────
+MAX_REASONING_FACTS = 20
+MAX_REASONING_BODY_BYTES = 4096
+
+_kb: Optional[KnowledgeBase] = None
+
+
+def get_knowledge_base() -> KnowledgeBase:
+    """Load the rule base once. A malformed rule base is a deployment error -> 503."""
+    global _kb
+    if _kb is None:
+        try:
+            _kb = load_knowledge_base()
+        except KnowledgeBaseError as e:
+            log.error("Rule base failed validation: %s", e)
+            raise HTTPException(status_code=503, detail="Reasoning unavailable")
+        log.info("Rule base loaded: %d facts, %d rules", len(_kb.facts), len(_kb.rules))
+    return _kb
 
 
 @asynccontextmanager
@@ -26,6 +52,10 @@ async def lifespan(_app: FastAPI):
         log.info("Startup check PASSED: database and all required tables reachable.")
     else:
         log.error("Startup check FAILED: fix the errors above. Tool calls will return errors until then.")
+    try:
+        get_knowledge_base()
+    except HTTPException:
+        log.error("Reasoning endpoint will return 503 until the rule base is fixed.")
     yield
 
 
@@ -77,3 +107,49 @@ def run_tool(name: str, req: ToolRequest):
     except Exception:
         log.exception("tool=%s user=%s crashed with an unhandled error", name, req.user_id)
         return {"success": False, "error": GENERIC_ERROR}
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# POST /v1/reasoning/infer — deterministic forward chaining
+# Accepts ONLY whitelisted fact identifiers (+ origin). No SQL, no
+# expressions, no table names, no rule code, no user id: the engine needs no
+# private data. Read-only and side-effect free.
+# ═══════════════════════════════════════════════════════════════════════
+async def limit_body_size(request: Request):
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_REASONING_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Payload too large")
+    body = await request.body()
+    if len(body) > MAX_REASONING_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Payload too large")
+
+
+class FactIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(..., pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    origin: Literal["user_statement", "faq_source", "application_data"]
+
+
+class InferRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    facts: list[FactIn] = Field(..., min_length=1, max_length=MAX_REASONING_FACTS)
+
+
+@app.post(
+    "/v1/reasoning/infer",
+    dependencies=[Depends(require_service_auth), Depends(limit_body_size)],
+)
+def infer(req: InferRequest):
+    kb = get_knowledge_base()
+    try:
+        result = forward_chain(kb, [f.model_dump() for f in req.facts])
+    except InvalidFactError as e:
+        log.warning("Reasoning request rejected: %s", e)
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception:
+        log.exception("Reasoning crashed with an unhandled error")
+        return {"success": False, "error": GENERIC_ERROR}
+    log.info("reasoning facts=%d inferred=%d rules=%s (%.2f ms)",
+             len(result["initial_facts"]), len(result["inferred_facts"]),
+             ",".join(result["applied_rules"]) or "-", result["inference_time_ms"])
+    return result

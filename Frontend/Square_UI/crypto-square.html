@@ -1,1950 +1,613 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Crypto Square — cordEX</title>
-  <style>
-    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
-
-    :root {
-      --bg:        #000000;
-      --surface:   #0a0a0a;
-      --surface2:  #111111;
-      --surface3:  #161616;
-      --border:    #1a1a1a;
-      --border2:   #222222;
-      --text:      #ffffff;
-      --text-2:    #888888;
-      --text-3:    #444444;
-      --blue:      #3b82f6;
-      --blue-dim:  rgba(59,130,246,0.12);
-      --green:     #22c55e;
-      --green-dim: rgba(34,197,94,0.12);
-      --red:       #ef4444;
-      --red-dim:   rgba(239,68,68,0.12);
-      --shadow-card: 0 1px 0 rgba(255,255,255,0.02) inset, 0 16px 40px -22px rgba(0,0,0,0.65);
-      --ease: cubic-bezier(.16,1,.3,1);
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background:
-        radial-gradient(900px 500px at 15% -10%, rgba(59,130,246,0.07), transparent 60%),
-        radial-gradient(700px 420px at 100% 0%, rgba(139,92,246,0.05), transparent 55%),
-        var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-    }
-
-    /* ── Topnav ── */
-    .topnav {
-      height: 60px;
-      background: rgba(0,0,0,0.9);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      padding: 0 24px;
-      gap: 16px;
-      position: sticky;
-      top: 0;
-      z-index: 200;
-      backdrop-filter: blur(12px);
-    }
-    .topnav-logo {
-      font-size: 1.15rem;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      background: linear-gradient(90deg,#fff 0%,#93c5fd 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      text-decoration: none;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-shrink: 0;
-    }
-    .topnav-logo-dot {
-      width: 7px; height: 7px;
-      background: var(--blue);
-      border-radius: 50%;
-      -webkit-text-fill-color: initial;
-      flex-shrink: 0;
-    }
-    .topnav-right { margin-left: auto; display:flex; align-items:center; gap:10px; }
-    .nav-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 14px; border-radius: 7px;
-      font-size: .82rem; font-weight: 600; text-decoration: none;
-      border: 1px solid var(--border2); color: var(--text-2);
-      background: transparent; cursor: pointer; transition: all .18s;
-    }
-    .nav-pill:hover { color:#fff; border-color:#444; background: var(--surface2); }
-
-    .app-shell {
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      gap: 16px;
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 0 16px;
-    }
-
-    /* ── Sidebar (icon nav rail) ── */
-    .sidebar {
-      width: 232px;
-      flex-shrink: 0;
-      padding: 28px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      position: sticky;
-      top: 60px;
-      height: calc(100vh - 60px);
-    }
-    .sidebar-item {
-      display: flex; align-items: center; gap: 13px;
-      padding: 11px 14px; border-radius: 10px;
-      font-size: .89rem; font-weight: 600;
-      color: var(--text-2);
-      background: none; border: none; text-decoration: none;
-      width: 100%; text-align: left; cursor: pointer;
-      transition: all .15s;
-    }
-    .sidebar-item svg { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; }
-    .sidebar-item:hover { background: var(--surface2); color: #fff; transform: translateX(2px); }
-    .sidebar-item.active { background: var(--blue-dim); color: var(--blue); }
-    .sidebar-item .sb-label { white-space: nowrap; overflow: hidden; }
-
-    @media (max-width: 900px) {
-      .sidebar { width: 74px; padding: 28px 8px; }
-      .sidebar-item { justify-content: center; padding: 12px; }
-      .sidebar-item .sb-label { display: none; }
-    }
-
-    @media (max-width: 640px) {
-      .app-shell { padding-bottom: 66px; }
-      .sidebar {
-        position: fixed; top: auto; bottom: 0; left: 0; right: 0;
-        width: 100%; height: 60px;
-        flex-direction: row; justify-content: space-around;
-        padding: 6px 10px;
-        background: rgba(0,0,0,0.95);
-        border-top: 1px solid var(--border);
-        backdrop-filter: blur(12px);
-        z-index: 250;
-      }
-      .sidebar-item { flex: 1; padding: 8px 4px; border-radius: 8px; }
-    }
-
-    /* ── Right widget panel ── */
-    .side-panel {
-      width: 232px;
-      flex-shrink: 0;
-      padding: 28px 0;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      position: sticky;
-      top: 60px;
-    }
-    @media (max-width: 1180px) { .right-panel { display: none; } }
-
-    .widget-card {
-      background: linear-gradient(180deg, var(--surface2) 0%, var(--surface) 65%);
-      border: 1px solid var(--border);
-      border-radius: 14px; padding: 18px;
-      box-shadow: var(--shadow-card);
-      transition: border-color .22s var(--ease), transform .22s var(--ease), box-shadow .22s var(--ease);
-    }
-    .widget-card:hover {
-      border-color: rgba(59,130,246,.32);
-      transform: translateY(-2px);
-      box-shadow: 0 20px 44px -20px rgba(0,0,0,.75), 0 0 0 1px rgba(59,130,246,.06);
-    }
-    .widget-title {
-      font-size: .92rem; font-weight: 800; letter-spacing: -.2px;
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 14px;
-    }
-    .widget-title .live-tag {
-      font-size: .62rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
-      color: var(--green); display: inline-flex; align-items: center; gap: 4px;
-    }
-    .widget-title .live-tag .dot {
-      width: 6px; height: 6px; border-radius: 50%; background: var(--green);
-      animation: pulseDot 1.5s infinite;
-    }
-    @keyframes pulseDot { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.5;transform:scale(.7);} }
-
-    .search-box-wrap { position: relative; }
-    .search-box-input {
-      width: 100%;
-      background: var(--surface2); border: 1px solid var(--border2);
-      border-radius: 10px; color: var(--text); font-size: .84rem;
-      padding: 10px 34px 10px 34px; outline: none; transition: border-color .2s; font-family: inherit;
-    }
-    .search-box-input:focus { border-color: var(--blue); }
-    .search-box-icon {
-      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
-      width: 15px; height: 15px; color: var(--text-3); pointer-events: none;
-    }
-    .search-box-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; }
-    .search-box-clear {
-      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-      background: none; border: none; color: var(--text-3); cursor: pointer;
-      font-size: .9rem; padding: 2px 4px; display: none;
-    }
-    .search-box-clear:hover { color: #fff; }
-    .search-box-hint { font-size: .68rem; color: var(--text-3); margin-top: 8px; line-height: 1.5; }
-    .search-active-banner {
-      display: none;
-      align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 14px; padding: 9px 14px;
-      border-radius: 10px; background: var(--blue-dim); border: 1px solid rgba(59,130,246,.3);
-      font-size: .8rem; color: var(--blue); font-weight: 600;
-    }
-    .search-active-banner.show { display: flex; }
-    .search-active-banner button {
-      background: none; border: none; color: var(--blue); font-weight: 700; cursor: pointer; font-size: .78rem;
-    }
-    .search-active-banner button:hover { text-decoration: underline; }
-
-    .crypto3-row {
-      display: flex; align-items: center; gap: 10px;
-      padding: 8px 6px; border-radius: 8px;
-      transition: background .18s, transform .18s var(--ease);
-    }
-    .crypto3-row:hover { background: var(--surface3); transform: translateX(2px); }
-    .crypto3-icon {
-      width: 30px; height: 30px; border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: .85rem; font-weight: 700; flex-shrink: 0;
-      transition: transform .25s var(--ease);
-    }
-    .crypto3-row:hover .crypto3-icon { transform: scale(1.1); }
-    .crypto3-icon.btc { background: rgba(247,147,26,0.15); color: #f7931a; }
-    .crypto3-icon.eth { background: rgba(98,126,234,0.15); color: #627eea; }
-    .crypto3-icon.sol { background: rgba(153,69,255,0.15); color: #9945ff; }
-    .crypto3-info { flex: 1; min-width: 0; }
-    .crypto3-symbol-row { display: flex; align-items: center; gap: 6px; }
-    .crypto3-symbol { font-size: .82rem; font-weight: 700; color: #fff; }
-    .crypto3-price { font-size: .72rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
-    .crypto3-change { font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .crypto3-change.up { color: var(--green); }
-    .crypto3-change.down { color: var(--red); }
-    .crypto3-flash {
-      animation: crypto3Flash .5s ease;
-    }
-    @keyframes crypto3Flash {
-      0% { background: rgba(59,130,246,.14); }
-      100% { background: transparent; }
-    }
-    .crypto3-tag {
-      display: inline-block;
-      font-size: .58rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase;
-      color: var(--blue); background: transparent;
-      border: 1px solid rgba(59,130,246,.4);
-      padding: 1.5px 6px; border-radius: 5px;
-      line-height: 1.5;
-    }
-    .widget-skeleton { font-size: .78rem; color: var(--text-3); padding: 8px 4px; }
-    .widget-error { font-size: .78rem; color: var(--red); padding: 8px 4px; }
-
-    .creator-row {
-      display: flex; align-items: center; gap: 10px; padding: 9px 6px;
-      border-radius: 8px; transition: background .18s, transform .18s var(--ease);
-    }
-    .creator-row:hover { background: var(--surface3); transform: translateX(2px); }
-    .creator-rank { width: 22px; text-align: center; font-size: 1.05rem; flex-shrink: 0; }
-    .creator-avatar {
-      width: 34px; height: 34px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
-      background: linear-gradient(135deg,#3b82f6,#1d4ed8);
-      display: flex; align-items: center; justify-content: center;
-      font-size: .72rem; font-weight: 700; color: #fff; cursor: pointer;
-      transition: transform .25s var(--ease);
-    }
-    .creator-row:hover .creator-avatar { transform: scale(1.08); }
-    .creator-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .creator-info { flex: 1; min-width: 0; cursor: pointer; }
-    .creator-name { font-size: .82rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .creator-handle { font-size: .7rem; color: var(--text-3); }
-    .creator-follow-btn {
-      flex-shrink: 0; padding: 5px 12px; border-radius: 999px;
-      font-size: .7rem; font-weight: 700; cursor: pointer;
-      background: linear-gradient(135deg, var(--blue), #2563eb); border: 1px solid var(--blue); color: #fff;
-      transition: all .15s;
-    }
-    .creator-follow-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px -6px rgba(59,130,246,.7); }
-    .creator-follow-btn.following { background: transparent; border-color: var(--border2); color: var(--text-2); }
-    .creator-follow-btn.following:hover { border-color: var(--red); color: var(--red); background: var(--red-dim); box-shadow: none; }
-    .creator-follow-btn:disabled { opacity: .5; cursor: not-allowed; }
-
-    .view-more-text {
-      display: block; width: 100%; margin-top: 12px;
-      padding: 4px 0; text-align: center;
-      background: none; border: none; color: var(--blue);
-      font-size: .78rem; font-weight: 700; text-decoration: none; cursor: pointer;
-      transition: color .18s var(--ease);
-    }
-    .view-more-text:hover { color: #93c5fd; text-decoration: underline; }
-
-    .fg-gauge-wrap { display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
-    .fg-gauge-svg { overflow: visible; filter: drop-shadow(0 4px 14px rgba(0,0,0,.4)); }
-    .fg-arc-bg { opacity: .25; }
-    .fg-arc-fg { stroke-linecap: round; transition: stroke-dasharray 1s var(--ease); }
-    .fg-needle-pivot { transition: transform 1.1s cubic-bezier(.34,1.4,.4,1); transform-origin: 100px 100px; }
-    .fg-needle-hub { filter: drop-shadow(0 0 4px rgba(59,130,246,.6)); }
-    .fg-tick { stroke: var(--text-3); stroke-width: 1.5; }
-    .fg-score {
-      font-size: 2.1rem; font-weight: 800; margin-top: 4px;
-      transition: color .4s;
-      font-variant-numeric: tabular-nums;
-    }
-    .fg-label {
-      font-size: .82rem; font-weight: 700; margin-top: 2px;
-      letter-spacing: .02em; text-transform: uppercase;
-      padding: 2px 12px; border-radius: 999px;
-      transition: color .4s, background .4s;
-    }
-    .fg-question { font-size: .78rem; color: var(--text-2); text-align: center; margin: 16px 0 10px; }
-    .fg-vote-row { display: flex; gap: 8px; }
-    .fg-vote-btn {
-      flex: 1; padding: 9px 0; border-radius: 8px; font-size: .8rem; font-weight: 700;
-      border: 1px solid transparent; cursor: pointer; transition: all .18s var(--ease);
-    }
-    .fg-vote-btn:hover:not(:disabled) { transform: translateY(-1px); }
-    .fg-vote-btn.bearish { background: var(--red-dim); color: var(--red); border-color: rgba(239,68,68,.3); }
-    .fg-vote-btn.bearish:hover:not(:disabled), .fg-vote-btn.bearish.selected { background: var(--red); color: #fff; box-shadow: 0 6px 18px -8px rgba(239,68,68,.7); }
-    .fg-vote-btn.bullish { background: var(--green-dim); color: var(--green); border-color: rgba(34,197,94,.3); }
-    .fg-vote-btn.bullish:hover:not(:disabled), .fg-vote-btn.bullish.selected { background: var(--green); color: #fff; box-shadow: 0 6px 18px -8px rgba(34,197,94,.7); }
-    .fg-vote-btn:disabled { opacity: .6; cursor: not-allowed; }
-    .fg-vote-split { font-size: .68rem; color: var(--text-3); text-align: center; margin-top: 8px; min-height: 14px; }
-    .fg-live-note { font-size: .66rem; color: var(--text-3); text-align: center; margin-top: 4px; }
-    .widget-card.fg-selected-bullish {
-      border-color: rgba(34,197,94,.55);
-      box-shadow: var(--shadow-card), 0 0 0 1px rgba(34,197,94,.25), 0 20px 44px -20px rgba(34,197,94,.25);
-      background: linear-gradient(180deg, rgba(34,197,94,0.08) 0%, var(--surface) 65%);
-    }
-    .widget-card.fg-selected-bearish {
-      border-color: rgba(239,68,68,.55);
-      box-shadow: var(--shadow-card), 0 0 0 1px rgba(239,68,68,.25), 0 20px 44px -20px rgba(239,68,68,.25);
-      background: linear-gradient(180deg, rgba(239,68,68,0.08) 0%, var(--surface) 65%);
-    }
-    .widget-card.fg-pulse-bullish { animation: fgPulseBullish .9s var(--ease); }
-    .widget-card.fg-pulse-bearish { animation: fgPulseBearish .9s var(--ease); }
-    @keyframes fgPulseBullish {
-      0% { box-shadow: var(--shadow-card), 0 0 0 0 rgba(34,197,94,0); border-color: var(--border); }
-      30% { box-shadow: var(--shadow-card), 0 0 0 3px rgba(34,197,94,.35); border-color: rgba(34,197,94,.5); }
-      100% { box-shadow: var(--shadow-card), 0 0 0 0 rgba(34,197,94,0); border-color: var(--border); }
-    }
-    @keyframes fgPulseBearish {
-      0% { box-shadow: var(--shadow-card), 0 0 0 0 rgba(239,68,68,0); border-color: var(--border); }
-      30% { box-shadow: var(--shadow-card), 0 0 0 3px rgba(239,68,68,.35); border-color: rgba(239,68,68,.5); }
-      100% { box-shadow: var(--shadow-card), 0 0 0 0 rgba(239,68,68,0); border-color: var(--border); }
-    }
-
-    /* ── Page ── */
-    .page {
-      width: 100%;
-      flex: 1 1 480px;
-      min-width: 380px;
-      max-width: 620px;
-      padding: 28px 0 64px;
-    }
-    .page-title {
-      font-size: 1.55rem; font-weight: 800; letter-spacing: -.6px; margin-bottom: 4px;
-      background: linear-gradient(90deg, #fff 30%, #a9c4f5 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .page-sub { font-size: .83rem; color: var(--text-2); margin-bottom: 22px; }
-
-    @media (max-width: 640px) {
-      .page { padding: 18px 14px 80px; }
-    }
-
-    .new-posts-banner {
-      display: none;
-      width: 100%;
-      align-items: center; justify-content: center; gap: 7px;
-      margin-bottom: 14px;
-      padding: 10px 16px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, var(--blue), #2563eb);
-      color: #fff;
-      border: none;
-      font-size: .82rem; font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 8px 22px -8px rgba(59,130,246,.7);
-      animation: bannerIn .25s var(--ease);
-    }
-    .new-posts-banner.show { display: flex; }
-    .new-posts-banner svg { width: 15px; height: 15px; }
-    @keyframes bannerIn { from { opacity:0; transform: translateY(-6px); } to { opacity:1; transform: translateY(0); } }
-
-    .post-card {
-      background: linear-gradient(180deg, var(--surface2) 0%, var(--surface) 65%);
-      border: 1px solid var(--border);
-      border-radius: 14px; padding: 18px 20px; margin-bottom: 14px;
-      position: relative;
-      box-shadow: var(--shadow-card);
-      transition: border-color .22s var(--ease), transform .22s var(--ease), box-shadow .22s var(--ease);
-      cursor: pointer;
-    }
-    .post-card:hover {
-      border-color: rgba(59,130,246,.35);
-      transform: translateY(-3px);
-      box-shadow: 0 26px 55px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(59,130,246,.08);
-    }
-    .post-header {
-      display: flex; gap: 10px; align-items:flex-start;
-      padding-right: 96px;
-      margin-bottom: 8px;
-    }
-    .post-header .mini-avatar {
-      width:36px; height:36px; border-radius:50%; overflow:hidden;
-      background: linear-gradient(135deg,#3b82f6,#1d4ed8);
-      display:flex; align-items:center; justify-content:center;
-      font-size:.76rem; font-weight:700; color:#fff; flex-shrink:0;
-      cursor: pointer;
-    }
-    .post-header .mini-avatar img { width:100%; height:100%; object-fit:cover; }
-    .post-header-text { min-width:0; flex:1; }
-    .post-header .who-row { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
-    .post-header .who { font-size:.88rem; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; cursor: pointer; }
-    .post-header .who:hover { text-decoration: underline; }
-    .post-header .meta-row { font-size:.75rem; color:var(--text-3); margin-top:2px; }
-
-    .sentiment-pill {
-      display: inline-flex; align-items: center; gap: 3px; flex-shrink:0;
-      padding: 2px 8px; border-radius: 999px;
-      font-size: .66rem; font-weight: 700; letter-spacing: .02em;
-      text-transform: uppercase;
-    }
-    .sentiment-pill.bullish { color: var(--green); background: var(--green-dim); border: 1px solid rgba(34,197,94,.3); }
-    .sentiment-pill.bearish { color: var(--red);   background: var(--red-dim);   border: 1px solid rgba(239,68,68,.3); }
-    .sentiment-pill svg { width: 10px; height: 10px; }
-
-    .follow-btn {
-      position: absolute; top: 16px; right: 18px;
-      padding: 6px 14px; border-radius: 999px;
-      font-size: .76rem; font-weight: 700;
-      cursor: pointer; transition: all .15s var(--ease);
-      background: linear-gradient(135deg, var(--blue), #2563eb); border: 1px solid var(--blue); color: #fff;
-      box-shadow: 0 4px 14px -6px rgba(59,130,246,.65);
-    }
-    .follow-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px -6px rgba(59,130,246,.75); }
-    .follow-btn.following {
-      background: transparent; border-color: var(--border2); color: var(--text-2);
-    }
-    .follow-btn.following:hover { border-color: var(--red); color: var(--red); background: var(--red-dim); }
-    .follow-btn:disabled { opacity: .5; cursor: not-allowed; }
-
-    .post-title {
-      font-size: 1rem; font-weight: 700; letter-spacing: -.2px;
-      color: var(--text); margin-bottom: 6px; line-height: 1.35;
-    }
-    .post-content {
-      font-size:.86rem; color:var(--text-2); line-height:1.65;
-      white-space:pre-wrap; word-break:break-word;
-    }
-    .post-content.clamped {
-      display: -webkit-box; line-clamp: 4; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .post-content.expanded { line-clamp: unset; -webkit-line-clamp: unset; overflow: visible; }
-
-    .sq-media {
-      margin-top: 12px; position: relative; border-radius: 14px; overflow: hidden;
-      border: 1px solid var(--border2); background: #000; cursor: zoom-in;
-    }
-    .slider-stage { position: relative; width: 100%; aspect-ratio: 16 / 10; display: flex; overflow: hidden; }
-    .slider-track { display: flex; width: 100%; height: 100%; transition: transform .32s cubic-bezier(.4,0,.2,1); }
-    .slider-slide { flex: 0 0 100%; height: 100%; }
-    .slider-slide img, .slider-slide video {
-      width: 100%; height: 100%; object-fit: cover; display: block;
-      transition: transform .5s cubic-bezier(.16,1,.3,1);
-    }
-    .sq-media:hover .slider-slide img,
-    .sq-media:hover .slider-slide video { transform: scale(1.07); }
-
-    .slider-arrow {
-      position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
-      width: 34px; height: 34px; border-radius: 50%;
-      background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,.15);
-      color: #fff; font-size: 1.1rem; line-height: 1;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer; backdrop-filter: blur(4px); transition: background .15s; user-select: none;
-    }
-    .slider-arrow:hover { background: rgba(0,0,0,0.8); }
-    .slider-arrow.prev { left: 10px; }
-    .slider-arrow.next { right: 10px; }
-    .slider-arrow.disabled { opacity: .25; pointer-events: none; }
-    .slider-dots { position: absolute; bottom: 10px; left: 0; right: 0; z-index: 2; display: flex; justify-content: center; gap: 6px; }
-    .slider-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.35); border: none; cursor: pointer; padding: 0; transition: background .15s, transform .15s; }
-    .slider-dot.active { background: #fff; transform: scale(1.25); }
-    .slider-counter { position: absolute; top: 10px; right: 12px; z-index: 2; background: rgba(0,0,0,0.55); color: #fff; font-size: .68rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
-
-    @media (max-width: 640px) {
-      .slider-stage { aspect-ratio: 4 / 3; }
-      .post-header .who { max-width: 140px; }
-    }
-
-    .post-hashtags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-    .hashtag-pill {
-      font-size: .76rem; font-weight: 600; color: var(--blue);
-      background: var(--blue-dim); border: 1px solid rgba(59,130,246,.25);
-      padding: 3px 10px; border-radius: 999px;
-      cursor: pointer;
-    }
-    .hashtag-pill:hover { text-decoration: underline; }
-
-    .post-footer {
-      display: flex; align-items: center; gap: 56px;
-      margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
-    }
-    .analytic-stat {
-      display: inline-flex; align-items: center; gap: 6px;
-      background: none; border: none; padding: 0;
-      color: var(--text-2); font-size: .82rem; font-weight: 600;
-      cursor: default; transition: color .15s;
-    }
-    .analytic-stat svg {
-      width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8;
-      transition: fill .15s, transform .25s var(--ease);
-    }
-    button.analytic-stat { cursor: pointer; }
-    button.analytic-stat:hover { color: #fff; }
-
-    .analytic-stat.like-btn.liked { color: var(--red); }
-    .analytic-stat.like-btn.liked svg { fill: currentColor; animation: likePulse .35s var(--ease); }
-    @keyframes likePulse { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
-
-    .analytic-stat.bookmark-btn { margin-left: auto; }
-    .analytic-stat.bookmark-btn.bookmarked { color: var(--blue); }
-    .analytic-stat.bookmark-btn.bookmarked svg { fill: currentColor; animation: likePulse .35s var(--ease); }
-
-    .empty-state {
-      background: var(--surface); border: 1px dashed var(--border2);
-      border-radius: 10px; padding: 40px 20px; text-align:center;
-      color: var(--text-3); font-size:.86rem; line-height:1.7;
-    }
-    .empty-state a { color: var(--blue); text-decoration:none; font-weight:600; }
-    .empty-state a:hover { text-decoration:underline; }
-
-    .loading-state { text-align:center; padding:30px; color:var(--text-3); font-size:.85rem; }
-    .spinner-inline {
-      display:inline-block; width:14px; height:14px;
-      border:2px solid var(--border2); border-top-color: var(--blue);
-      border-radius:50%; animation: spin .7s linear infinite;
-      vertical-align:middle; margin-right:6px;
-    }
-    @keyframes spin { to { transform:rotate(360deg); } }
-
-    .load-more-wrap { text-align:center; margin-top: 8px; }
-    .load-more-btn {
-      padding: 9px 22px; border-radius: 8px; font-size: .82rem; font-weight: 600;
-      background: var(--surface2); border: 1px solid var(--border2); color: var(--text-2);
-      cursor: pointer; transition: all .15s;
-    }
-    .load-more-btn:hover { color:#fff; border-color:#444; }
-    .load-more-btn:disabled { opacity:.5; cursor:not-allowed; }
-    .infinite-sentinel { height: 1px; }
-    .feed-end-note { text-align: center; padding: 18px 0; color: var(--text-3); font-size: .8rem; }
-
-    /* ── Lightbox ── */
-    .lightbox-overlay {
-      position: fixed; inset: 0; z-index: 1000;
-      background: rgba(0,0,0,0.92);
-      display: none; align-items: center; justify-content: center;
-      backdrop-filter: blur(6px);
-      animation: lbFade .18s ease;
-    }
-    .lightbox-overlay.open { display: flex; }
-    @keyframes lbFade { from { opacity: 0; } to { opacity: 1; } }
-    .lightbox-stage { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-    .lightbox-media-wrap { max-width: 90vw; max-height: 86vh; display: flex; align-items: center; justify-content: center; }
-    .lightbox-media-wrap img, .lightbox-media-wrap video {
-      max-width: 90vw; max-height: 86vh; object-fit: contain; border-radius: 6px;
-      box-shadow: 0 30px 80px rgba(0,0,0,.6);
-    }
-    .lightbox-close {
-      position: absolute; top: 18px; right: 22px; z-index: 5;
-      width: 40px; height: 40px; border-radius: 50%;
-      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,.15);
-      color: #fff; font-size: 1.3rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
-    }
-    .lightbox-close:hover { background: rgba(255,255,255,0.16); }
-    .lightbox-arrow {
-      position: absolute; top: 50%; transform: translateY(-50%); z-index: 5;
-      width: 48px; height: 48px; border-radius: 50%;
-      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,.15);
-      color: #fff; font-size: 1.6rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
-    }
-    .lightbox-arrow:hover { background: rgba(255,255,255,0.16); }
-    .lightbox-arrow.prev { left: 18px; }
-    .lightbox-arrow.next { right: 18px; }
-    .lightbox-arrow.disabled { opacity: .25; pointer-events: none; }
-    .lightbox-counter {
-      position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 5;
-      background: rgba(0,0,0,0.5); color: #fff; font-size: .78rem; font-weight: 600;
-      padding: 5px 14px; border-radius: 999px;
-    }
-
-    /* ── PHASE 11 Part 1 — real-time toast ── */
-    .social-toast-stack {
-      position: fixed; top: 74px; right: 20px; z-index: 900;
-      display: flex; flex-direction: column; gap: 8px;
-      max-width: 320px;
-    }
-    .social-toast {
-      background: var(--surface2); border: 1px solid var(--border2);
-      border-radius: 10px; padding: 11px 14px;
-      font-size: .82rem; color: var(--text);
-      box-shadow: 0 14px 34px rgba(0,0,0,.55);
-      display: flex; align-items: center; gap: 8px;
-      animation: toastIn .2s var(--ease);
-      cursor: pointer;
-    }
-    .social-toast .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); flex-shrink: 0; }
-    .social-toast.fading { animation: toastOut .2s var(--ease) forwards; }
-    @keyframes toastIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
-    @keyframes toastOut { to { opacity: 0; transform: translateX(12px); } }
-
-    ::-webkit-scrollbar { width:5px; }
-    ::-webkit-scrollbar-track { background:transparent; }
-    ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:99px; }
-  </style>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="theme-color" content="#040505"/>
+<title>Crypto Square — cordEX</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#040505;--s2:#101313;--b:#1a1f1e;--b2:#283030;--t2:#9ba5a2;--t3:#636e6b;--g:#19d98b;--up:#19d98b;--down:#ff4d5e;--amb:#f5a524;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ease:cubic-bezier(.22,1,.36,1);--sw:250px}
+html{scroll-behavior:smooth}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:#fff;min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;padding-left:var(--sw)}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/26px 26px;pointer-events:none}
+button,input{font-family:inherit}button{color:inherit}a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.up{color:var(--up)}.down{color:var(--down)}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;transition:transform .4s var(--ease)}
+/* shell */
+.side{position:fixed;left:0;top:0;bottom:0;width:var(--sw);border-right:1px solid var(--b);background:var(--bg);z-index:250;display:flex;flex-direction:column;padding:22px 14px;overflow-y:auto;transition:transform .45s var(--ease)}
+.logo{font-size:1.25rem;font-weight:500;letter-spacing:-.4px;display:inline-flex;align-items:center;gap:9px;padding:0 10px 18px}.logo svg{width:26px;height:26px}.logo b{font-weight:800;color:var(--g)}
+.side .cta{margin:0 4px 6px}
+.nav{position:relative;display:flex;flex-direction:column;flex:1}
+.sbind{position:absolute;left:0;top:0;width:100%;height:42px;border-radius:10px;background:rgba(255,255,255,.05);border-left:2px solid var(--g);transition:transform .5s var(--ease);pointer-events:none;opacity:0}
+.gl{font:600 .68rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--t3);padding:18px 14px 6px}
+.sl{position:relative;display:flex;align-items:center;gap:13px;height:42px;padding:0 14px;color:var(--t2);font-size:.9rem;font-weight:500;transition:color .25s}
+.sl:hover,.sl.on{color:#fff}.sl:hover .ic{transform:translateX(3px)}.sl.on .ic{color:var(--g)}.sl.out{margin-top:auto}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);opacity:0;pointer-events:none;transition:opacity .35s;z-index:240}
+.bar{position:sticky;top:0;z-index:200;height:68px;padding:0 32px;display:flex;align-items:center;gap:12px;background:rgba(4,5,5,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--b)}
+.bar h1{font-size:1.2rem;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+.ib.burger,.ib.sbtn,.cancel{display:none}
+.ib{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid var(--b2);display:grid;place-items:center;color:var(--t2);background:none;cursor:pointer;flex-shrink:0;transition:color .25s,border-color .25s}
+.ib:hover{color:#fff;border-color:var(--g)}.ib:hover .ic{transform:rotate(-8deg) scale(1.08)}
+.nbadge{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--down);color:#fff;font:700 .62rem var(--mono);display:none;align-items:center;justify-content:center;border:2px solid var(--bg)}
+.sbox{position:relative;margin-left:auto;width:min(340px,36vw)}
+.sbox>.ic{position:absolute;left:14px;top:50%;margin-top:-9px;width:18px;height:18px;color:var(--t3);pointer-events:none}
+.sin{width:100%;height:42px;border-radius:100px;background:var(--s2);border:1px solid var(--b2);color:#fff;padding:0 44px 0 42px;font-size:.88rem;outline:none;transition:border-color .2s,box-shadow .2s}
+.sin:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(25,217,139,.12)}.sin::placeholder{color:var(--t3)}
+.sbox kbd{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:600 .66rem var(--mono);color:var(--t3);border:1px solid var(--b2);border-radius:5px;padding:2px 7px;pointer-events:none}
+.sin:focus~kbd,.sbox.has kbd{display:none}
+.sx{position:absolute;right:8px;top:50%;margin-top:-14px;width:28px;height:28px;border-radius:50%;border:0;background:none;color:var(--t2);cursor:pointer;display:none;place-items:center}.sx:hover{color:#fff}.sx .ic{width:16px;height:16px}.sbox.has .sx{display:grid}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:11px 20px;border-radius:100px;font-size:.86rem;font-weight:600;border:1px solid var(--b2);color:#e6ebea;background:transparent;cursor:pointer;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .3s,border-color .2s,background .2s}
+.btn:hover{border-color:#5b6663;background:rgba(255,255,255,.04)}.btn:active{transform:scale(.97)}
+.btn.p{background:var(--g);border-color:var(--g);color:#02150d;font-weight:700}.btn.p:hover{background:#3df0a5;box-shadow:0 8px 36px rgba(25,217,139,.3)}
+.btn .ic{width:18px;height:18px}
+.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.28);transform:scale(0);animation:rip .6s linear;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+/* layout */
+.wrap{max-width:1060px;margin:0 auto;padding:0 28px 80px;display:grid;grid-template-columns:minmax(0,640px) 300px;gap:32px;justify-content:center;align-items:start}
+.col{min-width:0}
+.tabs{position:sticky;top:68px;z-index:60;display:flex;background:rgba(4,5,5,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--b);margin-bottom:14px}
+.tabs .sg{flex:1;text-align:center;background:none;border:0;color:var(--t3);font:600 .84rem var(--mono);padding:16px 8px;cursor:pointer;transition:color .25s}
+.tabs .sg:hover,.tabs .sg.on{color:#fff}
+.ind{position:absolute;left:0;bottom:-1px;height:2px;background:var(--g);border-radius:2px;transition:transform .5s var(--ease),width .5s var(--ease)}
+.nb{position:sticky;top:128px;z-index:55;display:flex;justify-content:center;height:0;pointer-events:none}
+.nb button{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px;border-radius:100px;border:0;background:var(--g);color:#02150d;font-size:.82rem;font-weight:700;cursor:pointer;opacity:0;transform:translateY(-12px) scale(.95);pointer-events:none;transition:opacity .35s,transform .5s var(--ease);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.nb.show button{opacity:1;transform:none;pointer-events:auto}.nb .ic{width:16px;height:16px;stroke-width:2}
+.sres{display:none;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin-bottom:12px;border:1px solid var(--b2);border-radius:14px;font-size:.84rem;color:var(--t2);animation:up .4s var(--ease)}
+.sres.show{display:flex}.sres b{color:#fff}.sres button{background:none;border:0;color:var(--g);font-weight:700;font-size:.8rem;cursor:pointer}.sres button:hover{text-decoration:underline}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+/* pulse strip (shown where the rail is hidden) */
+.pulse{display:none;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:6px;padding:14px 0 6px}.pulse::-webkit-scrollbar{display:none}
+.pl{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border:1px solid var(--b);border-radius:100px;font:600 .76rem var(--mono)}
+.pl .cn{width:26px;height:26px;font-size:.52rem}.pl em{font-style:normal}.pl .pr{color:var(--t2)}
+/* post card */
+.pc{position:relative;border:1px solid var(--b);border-radius:20px;padding:18px 18px 8px 22px;margin-bottom:12px;background:rgba(10,12,12,.55);cursor:pointer;overflow:hidden;animation:rise .7s var(--ease) both;animation-delay:calc(var(--d,0)*70ms);transition:border-color .3s,background .3s,height .45s var(--ease),opacity .35s,margin .45s var(--ease),padding .45s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.pc::before{content:'';position:absolute;left:0;top:20px;bottom:20px;width:3px;border-radius:0 3px 3px 0;background:var(--rc,var(--b2));transform:scaleY(0);transform-origin:top;transition:transform 1s var(--ease)}
+.pc.seen::before{transform:scaleY(1)}
+.pc[data-s=bullish]{--rc:var(--g)}.pc[data-s=bearish]{--rc:var(--down)}
+.pc:hover{border-color:var(--b2);background:rgba(16,19,19,.8)}
+.pc.out{height:0!important;opacity:0;padding-top:0;padding-bottom:0;margin-bottom:0;border-width:0}
+.ph{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.av2{width:42px;height:42px;border-radius:50%;background:var(--s2);border:1px solid var(--b2);display:grid;place-items:center;font:700 .76rem var(--mono);overflow:hidden;flex-shrink:0;transition:box-shadow .3s,border-color .3s}
+.av2 img{width:100%;height:100%;object-fit:cover}.ph:hover .av2{border-color:var(--g)}
+.pw{min-width:0;flex:1}
+.pn{display:flex;align-items:center;gap:8px}
+.nm{font-weight:700;font-size:.94rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm:hover{text-decoration:underline}
+.pm{display:flex;align-items:center;gap:7px;font:.72rem var(--mono);color:var(--t3);margin-top:3px}.pm i{width:3px;height:3px;border-radius:50%;background:var(--t3)}
+.stc{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;font:700 .64rem var(--mono);letter-spacing:.04em;padding:3px 9px;border-radius:100px;border:1px solid}
+.stc .ic{width:9px;height:9px;fill:currentColor;stroke:none}
+.stc.bullish{color:var(--up);border-color:rgba(25,217,139,.35)}.stc.bearish{color:var(--down);border-color:rgba(255,77,94,.35)}
+.fb{flex-shrink:0;height:32px;min-width:84px;padding:0 16px;border-radius:100px;border:1px solid var(--g);background:var(--g);color:#02150d;font-size:.76rem;font-weight:700;cursor:pointer;transition:background .25s,color .25s,border-color .25s,transform .25s var(--ease)}
+.fb:hover{background:#3df0a5}.fb:active{transform:scale(.94)}.fb:disabled{opacity:.5;cursor:wait}
+.fb.on{background:transparent;border-color:var(--b2);color:var(--t2)}.fb .t2,.fb.on:hover .t1{display:none}.fb.on:hover .t2{display:inline}.fb.on:hover{border-color:var(--down);color:var(--down);background:rgba(255,77,94,.08)}
+.pt{font-size:1.1rem;font-weight:700;letter-spacing:-.025em;line-height:1.3;margin-bottom:6px}
+.pb{font-size:.93rem;line-height:1.65;color:#c3cbc8;white-space:pre-wrap;word-break:break-word}
+.pb.cl{display:-webkit-box;-webkit-line-clamp:6;line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.rm{display:none;margin-top:4px;font-size:.82rem;font-weight:600;color:var(--g)}.pb.more+.rm{display:inline-block}
+.tg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px}.tg span{font:600 .78rem var(--mono);color:var(--g);cursor:pointer}.tg span:hover{text-decoration:underline}
+/* media mosaic */
+.mm{margin-top:14px;display:grid;gap:3px;border-radius:16px;overflow:hidden;border:1px solid var(--b2);aspect-ratio:16/10;max-height:460px}
+.mm.n2{grid-template-columns:1fr 1fr}.mm.n3{grid-template-columns:1.35fr 1fr;grid-template-rows:1fr 1fr}.mm.n3 .mt:first-child{grid-row:span 2}.mm.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.mt{position:relative;overflow:hidden;background:var(--s2);cursor:zoom-in;min-height:0}
+.mt img,.mt video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .9s var(--ease),opacity .5s}
+.mt img{opacity:0}.mt img.ld{opacity:1}.mt:hover img,.mt:hover video{transform:scale(1.05)}
+.pl2{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(4,5,5,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35);display:grid;place-items:center;transition:transform .4s var(--ease),background .3s}
+.pl2 .ic{fill:#fff;stroke:none;width:20px;height:20px;margin-left:3px}.mt:hover .pl2{transform:scale(1.12);background:var(--g)}.mt:hover .pl2 .ic{fill:#02150d}
+.mo{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,5,5,.62);font:700 1.6rem var(--mono)}
+/* actions */
+.pf{display:flex;align-items:center;gap:4px;margin:12px -8px 0;padding-top:6px;border-top:1px solid var(--b)}
+.ac{position:relative;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 12px;border:0;border-radius:100px;background:none;color:var(--t2);font:600 .8rem var(--mono);cursor:pointer;transition:color .25s,background .25s}
+.ac .ic{width:18px;height:18px}span.ac{cursor:default}
+button.ac:hover{background:rgba(255,255,255,.05);color:#fff}.ac.l:hover,.ac.l.on{color:var(--down)}.ac.b:hover,.ac.b.on{color:var(--g)}.ac.b{margin-left:auto}
+.ac.on .ic{fill:currentColor}.ac.pop .ic{animation:pop .5s var(--ease)}
+.ac.l.pop::after{content:'';position:absolute;left:12px;top:50%;width:18px;height:18px;margin-top:-9px;border:2px solid var(--down);border-radius:50%;animation:ring .6s var(--ease) forwards;pointer-events:none}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.4) rotate(-8deg)}100%{transform:scale(1)}}
+@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.n.roll{animation:roll .45s var(--ease)}@keyframes roll{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* states */
+.sk{border:1px solid var(--b);border-radius:20px;padding:18px;margin-bottom:12px}.sk i{display:block;height:12px;border-radius:6px;background:var(--b);margin-bottom:12px;animation:skp 1.4s ease-in-out infinite}.sk i:first-child{width:45%;height:16px}.sk i:nth-child(3){width:70%}.sk i:last-child{height:150px;border-radius:14px;margin:16px 0 0}
+@keyframes skp{50%{opacity:.4}}
+.empty{padding:56px 16px;text-align:center;color:var(--t2);font-size:.92rem;line-height:1.6;display:flex;flex-direction:column;align-items:center;gap:16px;border:1px dashed var(--b2);border-radius:20px}
+.foot{padding:22px 0;text-align:center;font:.76rem var(--mono);color:var(--t3)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--b2);border-top-color:var(--g);border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* rail */
+.rail{position:sticky;top:88px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 104px);overflow-y:auto;scrollbar-width:none;padding-bottom:20px}.rail::-webkit-scrollbar{display:none}
+.wd{border:1px solid var(--b);border-radius:20px;padding:18px;background:rgba(10,12,12,.55)}
+.wh{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:8px}.wh b{font-size:.94rem;letter-spacing:-.01em}
+.wn{font:.66rem var(--mono);color:var(--t3);display:flex;align-items:center;gap:6px}.wn i{width:6px;height:6px;border-radius:50%;background:var(--g);animation:pd 1.6s infinite}
+@keyframes pd{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.gg{display:block;width:100%;max-width:230px;margin:0 auto}.gg path{fill:none;stroke-width:12;opacity:.22;transition:opacity .6s}.gg path.act{opacity:1}
+#fgNeedle{transform-origin:100px 100px;transform:rotate(-90deg);transition:transform 1.4s cubic-bezier(.34,1.35,.4,1)}#fgNeedle line{stroke:#fff;stroke-width:2.5;stroke-linecap:round}.gg circle{fill:#fff}
+.gs{display:flex;flex-direction:column;align-items:center;margin-top:2px}.gs b{font:700 2rem var(--mono);letter-spacing:-.04em;font-variant-numeric:tabular-nums}.gs span{font-size:.82rem;font-weight:600;transition:color .5s}
+.gq{font-size:.8rem;color:var(--t2);text-align:center;margin:16px 0 10px}
+.gv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gv button{height:40px;border-radius:100px;border:1px solid var(--b2);background:none;font-size:.82rem;font-weight:700;cursor:pointer;transition:all .3s var(--ease)}
+.gv button[data-v=bullish]{color:var(--up)}.gv button[data-v=bearish]{color:var(--down)}
+.gv button:hover{transform:translateY(-2px)}.gv button:active{transform:scale(.95)}
+.gv button[data-v=bullish].sel{background:var(--up);border-color:var(--up);color:#02150d}.gv button[data-v=bearish].sel{background:var(--down);border-color:var(--down);color:#fff}
+.cr{display:flex;align-items:center;gap:12px;padding:10px 6px;border-radius:12px;position:relative;transition:background .25s,padding .4s var(--ease)}
+.cr:hover{background:rgba(255,255,255,.03);padding-left:12px}
+.cn{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent);display:grid;place-items:center;font:700 .58rem var(--mono);font-style:normal;flex-shrink:0}
+.ci{flex:1;min-width:0}.ci b{display:block;font-size:.88rem}.ci span{font:.7rem var(--mono);color:var(--t3)}
+.sp{width:56px;height:24px;overflow:visible;flex-shrink:0}.sp path{fill:none;stroke:var(--up);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.sp.dn path{stroke:var(--down)}
+.cq{text-align:right;font:600 .8rem var(--mono);font-variant-numeric:tabular-nums;min-width:74px}.cq div{font-size:.7rem;margin-top:3px}
+.pc2{border-radius:5px;padding:1px 4px}.fu{animation:fu .9s}.fd{animation:fd .9s}
+@keyframes fu{0%{color:var(--up);background:rgba(25,217,139,.16)}100%{background:transparent}}@keyframes fd{0%{color:var(--down);background:rgba(255,77,94,.16)}100%{background:transparent}}
+.rk{width:18px;font:700 .8rem var(--mono);color:var(--t3);text-align:center}
+.cr .fb{height:28px;min-width:72px;padding:0 12px;font-size:.7rem}.cr .ci{cursor:pointer}.cr .ci b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cr .av2{width:36px;height:36px;cursor:pointer;font-size:.68rem}
+.more-l{display:block;margin-top:10px;text-align:center;color:var(--g);font-size:.8rem;font-weight:700}.more-l:hover{text-decoration:underline}
+.wmsg{font-size:.8rem;color:var(--t3);padding:6px 2px}
+/* lightbox */
+.lb{position:fixed;inset:0;z-index:1000;background:rgba(2,3,3,.96);display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+.lb.open{opacity:1;visibility:visible}
+.lbm{max-width:92vw;max-height:calc(100vh - 150px);display:flex;align-items:center;justify-content:center}
+.lbm img,.lbm video{max-width:92vw;max-height:calc(100vh - 150px);object-fit:contain;border-radius:10px;animation:lbin .5s var(--ease)}
+@keyframes lbin{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.lbx,.lba{position:absolute;z-index:3;width:46px;height:46px;border-radius:50%;border:1px solid var(--b2);background:rgba(4,5,5,.6);backdrop-filter:blur(8px);color:#fff;display:grid;place-items:center;cursor:pointer;transition:border-color .25s,transform .3s var(--ease)}
+.lbx{top:18px;right:18px}.lba{top:50%;margin-top:-23px}.lba.pv{left:18px}.lba.nx{right:18px}.lbx:hover,.lba:hover{border-color:var(--g)}.lba.dis{opacity:.25;pointer-events:none}
+.lbc{position:absolute;top:30px;left:50%;transform:translateX(-50%);font:600 .8rem var(--mono);color:var(--t2)}
+.lbt{position:absolute;bottom:22px;left:0;right:0;display:flex;justify-content:center;gap:8px;padding:0 14px;overflow-x:auto;scrollbar-width:none}.lbt::-webkit-scrollbar{display:none}
+.th{position:relative;flex:none;width:58px;height:58px;border-radius:10px;overflow:hidden;border:2px solid transparent;opacity:.5;padding:0;background:var(--s2);cursor:pointer;transition:opacity .3s,border-color .3s,transform .4s var(--ease)}
+.th img,.th video{width:100%;height:100%;object-fit:cover;display:block}.th.on{opacity:1;border-color:var(--g);transform:translateY(-4px)}
+/* toasts */
+.toasts{position:fixed;top:80px;right:20px;z-index:900;display:flex;flex-direction:column;gap:8px;max-width:320px}
+.toast{display:flex;align-items:center;gap:10px;background:#0c0f0e;border:1px solid var(--b2);border-radius:14px;padding:12px 16px;font-size:.84rem;cursor:pointer;box-shadow:0 18px 40px rgba(0,0,0,.6);animation:tin .5s var(--ease)}
+.toast i{width:6px;height:6px;border-radius:50%;background:var(--g);flex-shrink:0}.toast.fade{animation:tout .3s var(--ease) forwards}
+@keyframes tin{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}@keyframes tout{to{opacity:0;transform:translateX(24px)}}
+.bn{display:none}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--b2);border-radius:99px}
+@media(max-width:1180px){.wrap{grid-template-columns:minmax(0,640px)}.rail{display:none}.pulse{display:flex}}
+@media(max-width:860px){
+ body{padding-left:0;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .side{transform:translateX(-102%);width:min(290px,84vw);box-shadow:20px 0 60px rgba(0,0,0,.6)}
+ body.mo .side{transform:none}body.mo .overlay{opacity:1;pointer-events:auto}body.mo{overflow:hidden}
+ .bar{padding:0 14px;height:60px;gap:10px}.ib.burger,.ib.sbtn{display:grid}.bar .cp{display:none}.bar h1{margin-right:auto}
+ .sbox{display:none;margin:0;flex:1;width:auto}.bar.sr .sbox{display:block}.bar.sr h1,.bar.sr .burger,.bar.sr .sbtn,.bar.sr .bell{display:none}
+ .bar.sr .cancel{display:block;background:none;border:0;color:var(--g);font-weight:700;font-size:.86rem;cursor:pointer;padding:0 4px}
+ .sbox kbd{display:none}.sin{font-size:16px}
+ .wrap{display:block;padding:0 14px 20px}
+ .tabs{top:60px;margin:0 -14px 0;padding:0 14px}.nb{top:116px}
+ .pc{margin:0 -14px;border-radius:0;border-width:0 0 1px;background:none;padding:16px 14px 4px 18px}.pc:hover{background:none}.pc::before{top:16px;bottom:16px}
+ .mm{border-radius:14px}.pf{margin:10px -6px 0}.pt{font-size:1.05rem}
+ .sk{border-width:0 0 1px;border-radius:0;margin:0 -14px;padding:16px 14px}
+ .toasts{top:68px;left:14px;right:14px;max-width:none}
+ .lbt{bottom:calc(16px + env(safe-area-inset-bottom))}.lba{display:none}
+ .bn{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:220;background:rgba(6,8,8,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--b);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+ .bn a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 0;color:var(--t3);font-size:.64rem;font-weight:600;position:relative;transition:color .25s}
+ .bn .on{color:var(--g)}.bn .on::before{content:'';position:absolute;top:-6px;width:22px;height:2px;background:var(--g);border-radius:0 0 3px 3px}.bn .on .ic{transform:translateY(-2px)}
+ .bn .fab span{width:52px;height:52px;border-radius:50%;background:var(--g);color:#02150d;display:grid;place-items:center;margin-top:-24px;border:4px solid var(--bg);transition:transform .35s var(--ease)}.bn .fab:active span{transform:scale(.88) rotate(90deg)}.bn .fab .ic{stroke-width:2.2}
+ .bn .nbadge{top:2px;right:calc(50% - 22px)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></symbol>
+<symbol id="i-mkt" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
+<symbol id="i-spot" viewBox="0 0 24 24"><path d="M7 4v16M5 8h4v7H5zM17 2v17M15 6h4v8h-4z"/></symbol>
+<symbol id="i-fut" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2zM4 7l12-3v3M16 14h2"/></symbol>
+<symbol id="i-sq" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="i-id" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM8 12a2 2 0 100-4 2 2 0 000 4zM5 16c0-1.5 1.5-2 3-2s3 .5 3 2M14 9h4M14 13h4"/></symbol>
+<symbol id="i-cup" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 01-8 0zM8 6H4v1a3 3 0 004 3M16 6h4v1a3 3 0 01-4 3M12 14v4M8 20h8"/></symbol>
+<symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="i-tri" viewBox="0 0 24 24"><path d="M12 4l9 15H3z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 000-7.6z"/></symbol>
+<symbol id="i-comment" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 01-8.4 8.4 8.3 8.3 0 01-3.8-.9L3 21l1.9-5.7a8.3 8.3 0 01-.9-3.8A8.4 8.4 0 0112.5 3h.1A8.4 8.4 0 0121 11.4z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-bm" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="i-l" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</defs></svg>
 
-<header class="topnav">
-  <a href="/dashboard" class="topnav-logo">
-    <span class="topnav-logo-dot"></span>cordEX
-  </a>
-  <div class="topnav-right">
-    <a href="/create-post" class="nav-pill">+ Create Post</a>
-    <a href="/dashboard" class="nav-pill">← Back to Dashboard</a>
-  </div>
+<div class="overlay" onclick="menu(0)"></div>
+<aside class="side">
+ <a href="/" class="logo"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.5 7.2A8 8 0 1 0 18.5 16.8" stroke="#19d98b" stroke-width="2.6" stroke-linecap="round"/><path d="M12 12h8.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><span>cord<b>EX</b></span></a>
+ <a class="btn p cta" href="/create-post"><svg class="ic"><use href="#i-plus"/></svg>Create post</a>
+ <nav class="nav" id="nav"></nav>
+</aside>
+
+<header class="bar" id="bar">
+ <button class="ib burger" aria-label="Open menu" onclick="menu()"><svg class="ic"><use href="#i-menu"/></svg></button>
+ <h1>Crypto Square</h1>
+ <div class="sbox" id="sbox">
+  <svg class="ic"><use href="#i-search"/></svg>
+  <input class="sin" id="q" placeholder="Search #hashtag or creator" autocomplete="off" aria-label="Search posts"/>
+  <kbd>/</kbd>
+  <button class="sx" id="sx" aria-label="Clear search"><svg class="ic"><use href="#i-x"/></svg></button>
+ </div>
+ <button class="cancel" id="cancel">Cancel</button>
+ <button class="ib sbtn" aria-label="Search" id="sbtn"><svg class="ic"><use href="#i-search"/></svg></button>
+ <a class="ib bell" href="/notifications" aria-label="Notifications"><svg class="ic"><use href="#i-bell"/></svg><span class="nbadge"></span></a>
+ <a class="btn p cp" href="/create-post"><svg class="ic"><use href="#i-plus"/></svg>Create post</a>
 </header>
 
-<div class="app-shell">
-  <!-- ── Sidebar (icon nav) ── -->
-  <aside class="sidebar" id="sidebar">
-    <button type="button" class="sidebar-item active" id="side-discover" onclick="switchTab('discover')" title="Discover">
-      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg>
-      <span class="sb-label">Discover</span>
-    </button>
-    <button type="button" class="sidebar-item" id="side-following" onclick="switchTab('following')" title="Following">
-      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      <span class="sb-label">Following</span>
-    </button>
-    <a href="/profile" class="sidebar-item" title="Profile">
-      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      <span class="sb-label">Profile</span>
-    </a>
-    <a href="/notifications" class="sidebar-item" id="side-notifications" title="Notifications" style="position:relative;">
-      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-      <span class="sb-label">Notifications</span>
-      <span id="notifBadge" style="display:none; position:absolute; top:6px; left:26px; min-width:16px; height:16px; padding:0 4px; border-radius:999px; background:var(--red); color:#fff; font-size:.62rem; font-weight:800; align-items:center; justify-content:center; line-height:1;"></span>
-    </a>
-    <button type="button" class="sidebar-item" id="side-bookmarks" onclick="switchTab('bookmarks')" title="Bookmarks">
-      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-      <span class="sb-label">Bookmarks</span>
-    </button>
-    <a href="/settings" class="sidebar-item" title="Settings">
-      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      <span class="sb-label">Settings</span>
-    </a>
-  </aside>
+<div class="wrap">
+ <main class="col">
+  <div class="pulse" id="pulse"></div>
+  <div class="tabs" id="tabs"><button class="sg on" data-t="discover">Discover</button><button class="sg" data-t="following">Following</button><button class="sg" data-t="bookmarks">Saved</button><i class="ind"></i></div>
+  <div class="nb" id="nb"><button type="button" onclick="refreshNew()"><svg class="ic"><use href="#i-up"/></svg><span id="nbt">New posts</span></button></div>
+  <div class="sres" id="sres"></div>
+  <div id="feed"></div>
+  <div class="foot" id="foot"></div>
+ </main>
 
-  <!-- ── Main feed ── -->
-  <main class="page">
-    <div class="page-title">Crypto Square</div>
-    <div class="page-sub">See what the community is trading and thinking.</div>
-
-    <button type="button" class="new-posts-banner" id="newPostsBanner" onclick="refreshWithNewPosts()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
-      <span id="newPostsBannerText">New posts</span>
-    </button>
-
-    <div id="feedContainer">
-      <div class="loading-state"><span class="spinner-inline"></span>Loading posts…</div>
-    </div>
-
-    <div class="infinite-sentinel" id="infiniteSentinel"></div>
-
-    <div class="load-more-wrap" id="loadMoreWrap" style="display:none;">
-      <button class="load-more-btn" id="loadMoreBtn" onclick="loadMore()">Load more</button>
-    </div>
-  </main>
-
-  <!-- ── Right widget panel ── -->
-  <aside class="side-panel right-panel">
-
-    <div class="widget-card">
-      <div class="widget-title"><span>Search</span></div>
-      <div class="search-box-wrap">
-        <span class="search-box-icon">
-          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </span>
-        <input type="text" id="postSearchInput" class="search-box-input"
-               placeholder="Search #hashtag or name…"
-               onkeydown="handleSearchKeydown(event)"
-               oninput="handleSearchInput(event)"/>
-        <button type="button" class="search-box-clear" id="searchClearBtn" onclick="clearPostSearch()" title="Clear">&times;</button>
-      </div>
-      <div class="search-box-hint">Search by hashtag (e.g. #btc) or a creator's display name.</div>
-    </div>
-
-    <div class="widget-card" id="fgWidgetCard">
-      <div class="widget-title"><span>Fear &amp; Greed Index</span></div>
-      <div class="fg-gauge-wrap">
-        <svg id="fgGaugeSvg" class="fg-gauge-svg" viewBox="0 0 200 118" width="200" height="118">
-          <defs>
-            <linearGradient id="fgGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#ef4444"/>
-              <stop offset="25%" stop-color="#f59e0b"/>
-              <stop offset="50%" stop-color="#eab308"/>
-              <stop offset="75%" stop-color="#84cc16"/>
-              <stop offset="100%" stop-color="#22c55e"/>
-            </linearGradient>
-          </defs>
-          <path class="fg-arc-bg" d="M 15 100 A 85 85 0 0 1 185 100" fill="none" stroke="#333" stroke-width="14" stroke-linecap="round"/>
-          <path class="fg-arc-fg" d="M 15 100 A 85 85 0 0 1 185 100" fill="none" stroke="url(#fgGrad)" stroke-width="14" stroke-linecap="round"/>
-          <g class="fg-ticks">
-            <line class="fg-tick" x1="15" y1="100" x2="15" y2="92"/>
-            <line class="fg-tick" x1="49" y1="35" x2="55" y2="41"/>
-            <line class="fg-tick" x1="100" y1="15" x2="100" y2="23"/>
-            <line class="fg-tick" x1="151" y1="35" x2="145" y2="41"/>
-            <line class="fg-tick" x1="185" y1="100" x2="185" y2="92"/>
-          </g>
-          <g id="fgNeedle" class="fg-needle-pivot">
-            <polygon points="100,40 97,101 103,101" fill="#fff"/>
-          </g>
-          <circle class="fg-needle-hub" cx="100" cy="100" r="7" fill="#fff"/>
-          <circle cx="100" cy="100" r="3" fill="#0a0a0a"/>
-        </svg>
-        <div class="fg-score" id="fgScore">--</div>
-        <div class="fg-label" id="fgLabel">Loading…</div>
-      </div>
-      <div class="fg-question">How do you feel about BTC today?</div>
-      <div class="fg-vote-row" id="fgVoteRow">
-        <button type="button" class="fg-vote-btn bearish" id="fgBearishBtn" onclick="castSentimentVote('bearish')">Bearish</button>
-        <button type="button" class="fg-vote-btn bullish" id="fgBullishBtn" onclick="castSentimentVote('bullish')">Bullish</button>
-      </div>
-      <div class="fg-vote-split" id="fgVoteSplit"></div>
-      <div class="fg-live-note" id="fgLiveNote">Connecting to Binance…</div>
-    </div>
-
-    <div class="widget-card">
-      <div class="widget-title">
-        <span>Top 3 Cryptos</span>
-        <span class="live-tag"><span class="dot"></span>Live</span>
-      </div>
-      <div id="crypto3List">
-        <div class="widget-skeleton"><span class="spinner-inline"></span>Connecting…</div>
-      </div>
-    </div>
-
-    <div class="widget-card">
-      <div class="widget-title"><span>Top Creators</span></div>
-      <div id="topCreatorsList">
-        <div class="widget-skeleton"><span class="spinner-inline"></span>Loading creators…</div>
-      </div>
-      <a href="/top-creators" class="view-more-text">View More</a>
-    </div>
-  </aside>
+ <aside class="rail">
+  <section class="wd" id="fg">
+   <div class="wh"><b>Fear &amp; Greed</b><span class="wn" id="fgNote">Connecting…</span></div>
+   <svg class="gg" viewBox="0 0 200 112" aria-hidden="true"><g id="fgSeg"></g><g id="fgNeedle"><line x1="100" y1="100" x2="100" y2="40"/></g><circle cx="100" cy="100" r="6"/></svg>
+   <div class="gs"><b id="fgScore">--</b><span id="fgLabel">Loading</span></div>
+   <p class="gq">How do you feel about BTC today?</p>
+   <div class="gv" id="gv"><button type="button" data-v="bearish">Bearish</button><button type="button" data-v="bullish">Bullish</button></div>
+  </section>
+  <section class="wd">
+   <div class="wh"><b>Top 3 cryptos</b><span class="wn"><i></i>Live</span></div>
+   <div id="top3"><div class="wmsg"><span class="spin"></span>Connecting…</div></div>
+  </section>
+  <section class="wd">
+   <div class="wh"><b>Top creators</b></div>
+   <div id="creators"><div class="wmsg"><span class="spin"></span>Loading creators…</div></div>
+   <a href="/top-creators" class="more-l">View more</a>
+  </section>
+ </aside>
 </div>
 
-<!-- ── Lightbox gallery ── -->
-<div class="lightbox-overlay" id="lightboxOverlay">
-  <div class="lightbox-stage">
-    <button type="button" class="lightbox-close" id="lightboxClose" title="Close (Esc)">&times;</button>
-    <button type="button" class="lightbox-arrow prev" id="lightboxPrev" title="Previous (←)">‹</button>
-    <div class="lightbox-media-wrap" id="lightboxMediaWrap"></div>
-    <button type="button" class="lightbox-arrow next" id="lightboxNext" title="Next (→)">›</button>
-    <div class="lightbox-counter" id="lightboxCounter"></div>
-  </div>
-</div>
+<nav class="bn">
+ <a href="/dashboard"><svg class="ic"><use href="#i-home"/></svg>Home</a>
+ <a href="/crypto-square" class="on"><svg class="ic"><use href="#i-sq"/></svg>Square</a>
+ <a href="/create-post" class="fab" aria-label="Create post"><span><svg class="ic"><use href="#i-plus"/></svg></span></a>
+ <a href="/notifications"><svg class="ic"><use href="#i-bell"/></svg>Alerts<span class="nbadge"></span></a>
+ <a href="/profile"><svg class="ic"><use href="#i-id"/></svg>Profile</a>
+</nav>
 
-<!-- ── PHASE 11 Part 1 — real-time toast stack ── -->
-<div class="social-toast-stack" id="socialToastStack"></div>
+<div class="lb" id="lb" aria-modal="true" role="dialog">
+ <button class="lbx" id="lbx" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+ <div class="lbc" id="lbc"></div>
+ <button class="lba pv" id="lbp" aria-label="Previous"><svg class="ic"><use href="#i-l"/></svg></button>
+ <div class="lbm" id="lbm"></div>
+ <button class="lba nx" id="lbn" aria-label="Next"><svg class="ic"><use href="#i-r"/></svg></button>
+ <div class="lbt" id="lbt"></div>
+</div>
+<div class="toasts" id="toasts"></div>
 
 <script>
-/* ═══════════════════════════════════════════════════════
-   STATE
-   ═══════════════════════════════════════════════════════ */
-const FEED_ENDPOINTS = {
-  discover:  '/api/insights/discover',
-  following: '/api/insights/following',
-  bookmarks: '/api/posts/bookmarks',
-};
-const ALL_TABS = ['discover', 'following', 'bookmarks'];
-const PAGE_SIZE = 8;
+const $=id=>document.getElementById(id),Q=s=>document.querySelectorAll(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cssEsc=s=>window.CSS&&CSS.escape?CSS.escape(s):String(s).replace(/["\\]/g,'\\$&');
+const I=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const fc=n=>{n=Number(n)||0;return n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'k':String(n)};
+const money=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtP=n=>n==null||isNaN(n)?'—':n>=1000?money(n):n>=1?'$'+n.toFixed(2):'$'+n.toFixed(4);
+const pct=p=>(p>=0?'+':'')+p.toFixed(2)+'%';
+function ago(t){if(!t)return{s:'',f:''};const d=new Date(t),m=Math.floor((Date.now()-d)/6e4),f=d.toLocaleString();
+ if(m<1)return{s:'now',f};if(m<60)return{s:m+'m',f};if(m<1440)return{s:Math.floor(m/60)+'h',f};if(m<10080)return{s:Math.floor(m/1440)+'d',f};
+ return{s:d.toLocaleDateString('en-US',d.getFullYear()===new Date().getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'}),f}}
+function parsePost(raw){const t=raw||'',m=t.match(/^##[ \t]+(.+?)(?:\r?\n)([\s\S]*)$/);return m?{title:m[1].trim(),body:m[2].replace(/^\r?\n+/,'')}:{title:null,body:t}}
+function roll(el,v){if(el.textContent===v)return;el.textContent=v;el.classList.remove('roll');void el.offsetWidth;el.classList.add('roll')}
 
-let currentTab = 'discover';
+/* ── shell ── */
+(function(){
+ const L=[['g','Dashboard'],['/dashboard','home','Overview'],['/dashboard#market','mkt','Markets'],['g','Trade'],['/spot-trade','spot','Spot'],['/futures-trade','fut','Futures'],['/funding-wallet','wallet','Wallets'],['g','Social'],['/crypto-square','sq','Crypto Square',1],['/chat','chat','Live chat'],['/profile','id','Profile'],['/top-creators','cup','Top creators'],['/settings','set','Settings'],['/logout','out','Log out','out']];
+ let h='<i class="sbind" id="sbind"></i>';
+ for(const x of L)h+=x[0]==='g'?`<div class="gl">${x[1]}</div>`:`<a class="sl${x[3]===1?' on':''}${x[3]==='out'?' out':''}" href="${x[0]}">${I(x[1])}${x[2]}</a>`;
+ $('nav').innerHTML=h;
+})();
+function marks(){
+ const t=$('tabs'),a=t.querySelector('.sg.on'),i=t.querySelector('.ind');if(a&&a.offsetWidth){i.style.width=a.offsetWidth+'px';i.style.transform=`translateX(${a.offsetLeft}px)`}
+ const s=document.querySelector('.side .sl.on'),b=$('sbind');if(s){b.style.height=s.offsetHeight+'px';b.style.transform=`translateY(${s.offsetTop}px)`;b.style.opacity=1}
+}
+function menu(f){document.body.classList.toggle('mo',f===undefined?undefined:!!f)}
+matchMedia('(max-width:860px)').addEventListener('change',()=>{menu(0);$('bar').classList.remove('sr')});
+addEventListener('resize',marks);
+document.addEventListener('click',e=>{const b=e.target.closest('.btn');if(!b)return;const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height),o=document.createElement('span');o.className='ripple';o.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2}px;top:${e.clientY-r.top-s/2}px`;b.appendChild(o);setTimeout(()=>o.remove(),600)});
 
-const tabState = {
-  discover:  { posts: [], page: 0, hasMore: true, loaded: false, sinceTimestamp: null, fetching: false },
-  following: { posts: [], page: 0, hasMore: true, loaded: false, sinceTimestamp: null, fetching: false },
-  bookmarks: { posts: [], page: 0, hasMore: true, loaded: false, sinceTimestamp: null, fetching: false },
-};
+/* ── state ── */
+const FEED={discover:'/api/insights/discover',following:'/api/insights/following',bookmarks:'/api/posts/bookmarks'},TABS=['discover','following','bookmarks'],PAGE=8;
+const fresh=()=>({posts:[],page:0,hasMore:true,loaded:false,since:null,fetching:false,rendered:0});
+const S={discover:fresh(),following:fresh(),bookmarks:fresh()};
+let cur='discover',searching='',viewed=new Set(),watched=new Set();
+const findPost=id=>{for(const t of TABS){const p=S[t].posts.find(p=>String(p._id)===String(id));if(p)return p}return null};
+const patchPost=(id,o)=>TABS.forEach(t=>S[t].posts.forEach(p=>{if(String(p._id)===String(id))Object.assign(p,o)}));
 
-let newPostsPollTimer = null;
+/* ── post markup ── */
+const fbIn=f=>f?'<span class="t1">Following</span><span class="t2">Unfollow</span>':'Follow';
+function mosaic(media){
+ if(!media||!media.length)return'';const n=Math.min(media.length,4);
+ return`<div class="mm n${n}">`+media.slice(0,n).map((m,i)=>{
+  const more=i===3&&media.length>4?`<div class="mo">+${media.length-4}</div>`:'';
+  const inner=m.type==='video'?`<video src="${esc(m.url)}#t=0.1" preload="metadata" muted playsinline></video><span class="pl2">${I('play')}</span>`:`<img src="${esc(m.url)}" alt="" loading="lazy" onload="this.classList.add('ld')"/>`;
+  return`<div class="mt" data-act="media" data-i="${i}">${inner}${more}</div>`}).join('')+'</div>';
+}
+function postHtml(p,i){
+ const a=p.author||{},name=a.displayName||p.username||'?',{title,body}=parsePost(p.content),t=ago(p.createdAt);
+ const av=a.avatarUrl?`<img src="${esc(a.avatarUrl)}" alt="" loading="lazy"/>`:esc(name.slice(0,2).toUpperCase());
+ const st=p.sentiment==='bullish'||p.sentiment==='bearish'?`<span class="stc ${p.sentiment}"><svg class="ic" style="${p.sentiment==='bearish'?'transform:rotate(180deg)':''}"><use href="#i-tri"/></svg>${p.sentiment==='bullish'?'BULLISH':'BEARISH'}</span>`:'';
+ const fb=p.isSelf?'':`<button type="button" class="fb${p.isFollowing?' on':''}" data-act="follow" data-username="${esc(p.username)}" data-following="${p.isFollowing?1:0}">${fbIn(p.isFollowing)}</button>`;
+ const tags=(p.hashtags||[]).length?`<div class="tg">${p.hashtags.map(h=>`<span data-act="tag" data-t="${esc(h)}">#${esc(h)}</span>`).join('')}</div>`:'';
+ return`<article class="pc" tabindex="0" data-id="${esc(p._id)}" data-u="${esc(p.username)}" data-self="${p.isSelf?1:0}" data-s="${esc(p.sentiment||'')}" style="--d:${Math.min(i,5)}">
+ <header class="ph"><div class="av2" data-act="profile">${av}</div><div class="pw"><div class="pn"><span class="nm" data-act="profile">${esc(name)}</span>${st}</div><div class="pm"><span>@${esc(p.username)}</span><i></i><time title="${esc(t.f)}">${esc(t.s)}</time></div></div>${fb}</header>
+ ${title?`<h2 class="pt">${esc(title)}</h2>`:''}<div class="pb cl">${esc(body)}</div><span class="rm">Read more</span>${mosaic(p.media)}${tags}
+ <footer class="pf">
+  <button type="button" class="ac c" data-act="open" aria-label="Comments">${I('comment')}<span class="n">${fc(p.commentsCount)}</span></button>
+  <button type="button" class="ac l${p.isLiked?' on':''}" data-act="like" aria-label="Like">${I('heart')}<span class="n">${fc(p.likesCount)}</span></button>
+  <span class="ac v" title="Views">${I('eye')}<span class="n">${fc(p.viewsCount)}</span></span>
+  <button type="button" class="ac b${p.isBookmarked?' on':''}" data-act="save" aria-label="Save">${I('bm')}<span class="n">${fc(p.bookmarksCount)}</span></button>
+ </footer></article>`;
+}
+const SK='<div class="sk"><i></i><i></i><i></i><i></i></div>';
+const EMPTY={
+ discover:'<div class="empty">Nothing here yet. Be the first to share a market take.<a class="btn p" href="/create-post">Create post</a></div>',
+ following:'<div class="empty">Follow a few creators and their posts will land here.<a class="btn p" href="/top-creators">Find creators</a></div>',
+ bookmarks:'<div class="empty">Nothing saved yet. Tap the bookmark on any post to keep it here.</div>'};
 
-const viewedPostIds = new Set();
-const watchedVideoIds = new Set();
-
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str ?? '';
-  return div.innerHTML;
+/* ── observers ── */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const c=e.target;c.classList.add('seen');io.unobserve(c);const id=c.dataset.id;if(id&&!viewed.has(id)){viewed.add(id);fetch(`/api/posts/${id}/view`,{method:'POST'}).catch(()=>{})}}),{threshold:.3});
+const more=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!searching)fetchFeed(cur)},{rootMargin:'800px 0px'});
+function after(){
+ Q('#feed .pc:not([data-o])').forEach(c=>{c.dataset.o=1;io.observe(c);const b=c.querySelector('.pb');if(b&&b.scrollHeight>b.clientHeight+2)b.classList.add('more')});
+ foot();
+}
+function foot(){
+ const s=S[cur],f=$('foot');more.unobserve(f);
+ if(searching){f.innerHTML='';return}
+ if(s.fetching&&s.page>0)f.innerHTML='<span class="spin"></span>Loading more';
+ else if(s.loaded&&!s.hasMore&&s.posts.length)f.textContent="You're all caught up";
+ else f.innerHTML='';
+ if(s.hasMore&&s.loaded)more.observe(f);
 }
 
-function cssEscape(str) {
-  return window.CSS && CSS.escape ? CSS.escape(str) : String(str).replace(/["\\]/g, '\\$&');
+/* ── feed ── */
+async function fetchFeed(tab){
+ const s=S[tab];if(s.fetching||!s.hasMore)return;s.fetching=true;
+ const feed=$('feed');
+ if(s.page===0&&tab===cur&&!searching)feed.innerHTML=SK+SK+SK;else if(tab===cur)foot();
+ try{
+  const n=s.page+1,r=await fetch(`${FEED[tab]}?page=${n}&limit=${PAGE}`),d=await r.json();
+  if(!d.success){if(r.status===401){location.href='/login';return}if(tab===cur&&!s.posts.length)feed.innerHTML=`<div class="empty">${esc(d.message||'Failed to load posts.')}<button class="btn" onclick="fetchFeed('${tab}')">Retry</button></div>`;return}
+  s.posts=s.posts.concat(d.data.posts||[]);s.page=d.data.page||n;s.hasMore=!!d.data.hasMore;s.loaded=true;
+  if(n===1&&tab!=='bookmarks')s.since=new Date().toISOString();
+  if(tab===cur&&!searching)n===1?renderFeed(tab):appendFeed(tab);
+ }catch(e){console.error(e);if(tab===cur&&!s.posts.length)feed.innerHTML=`<div class="empty">Network error while loading posts.<button class="btn" onclick="fetchFeed('${tab}')">Retry</button></div>`}
+ finally{s.fetching=false;if(tab===cur&&!searching)foot()}
+}
+function renderFeed(tab){
+ const s=S[tab],f=$('feed');
+ if(!s.posts.length){f.innerHTML=EMPTY[tab];s.rendered=0;foot();return}
+ f.innerHTML=s.posts.map(postHtml).join('');s.rendered=s.posts.length;after();
+}
+function appendFeed(tab){
+ const s=S[tab],slice=s.posts.slice(s.rendered);if(!slice.length)return;
+ $('feed').insertAdjacentHTML('beforeend',slice.map((p,i)=>postHtml(p,i)).join(''));s.rendered=s.posts.length;after();
+}
+function setTab(t){
+ if(t===cur&&S[t].loaded&&!searching)return;cur=t;
+ Q('#tabs .sg').forEach(b=>b.classList.toggle('on',b.dataset.t===t));marks();$('nb').classList.remove('show');
+ if(searching){S[t].loaded?runSearch(searching):fetchFeed(t).then(()=>runSearch(searching));return}
+ scrollTo({top:0});S[t].loaded?renderFeed(t):fetchFeed(t);
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)setTab(b.dataset.t)});
+
+/* removal with collapse */
+function dropCards(pred){
+ Q('#feed .pc').forEach(c=>{if(!pred(c))return;c.style.height=c.offsetHeight+'px';void c.offsetHeight;c.classList.add('out');setTimeout(()=>{c.remove();if(!$('feed').querySelector('.pc')&&!searching)$('feed').innerHTML=EMPTY[cur]},450)});
 }
 
-/* ═══════════════════════════════════════════════════════
-   TAB SWITCHING (Discover / Following / Bookmarks)
-   ═══════════════════════════════════════════════════════ */
-function switchTab(tab) {
-  if (tab === currentTab && tabState[tab].loaded && !activeSearchQuery) return;
-  currentTab = tab;
+/* ── interactions ── */
+$('feed').addEventListener('click',e=>{
+ const card=e.target.closest('.pc');if(!card)return;
+ const el=e.target.closest('[data-act]'),act=el&&card.contains(el)?el.dataset.act:'open',id=card.dataset.id;
+ if(act==='profile'){if(card.dataset.self!=='1')trackAct(id,'open_profile');location.href=card.dataset.self==='1'?'/profile':`/profile/${encodeURIComponent(card.dataset.u)}`}
+ else if(act==='follow')toggleFollow(el);
+ else if(act==='like')toggleLike(el,id);
+ else if(act==='save')toggleSave(el,id);
+ else if(act==='tag')searchTag(el.dataset.t);
+ else if(act==='media')openLb(id,+el.dataset.i||0);
+ else location.href=`/post/${id}`;
+});
+$('feed').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('pc'))location.href=`/post/${e.target.dataset.id}`});
+function trackAct(id,t){if(id)fetch(`/api/posts/${id}/activity`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({activityType:t})}).catch(()=>{})}
+function pop(b){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
 
-  document.getElementById('side-discover').classList.toggle('active', tab === 'discover');
-  document.getElementById('side-following').classList.toggle('active', tab === 'following');
-  document.getElementById('side-bookmarks').classList.toggle('active', tab === 'bookmarks');
-
-  hideNewPostsBanner();
-
-  if (activeSearchQuery) {
-    if (tabState[tab].loaded) { runPostSearch(activeSearchQuery); }
-    else { fetchFeed(tab).then(() => runPostSearch(activeSearchQuery)); }
-    return;
-  }
-
-  if (tabState[tab].loaded) {
-    renderFeed(tab);
-  } else {
-    fetchFeed(tab);
-  }
+async function toggleFollow(btn){
+ const u=btn.dataset.username,was=btn.dataset.following==='1';btn.disabled=true;
+ try{
+  const d=await(await fetch(was?'/api/unfollow':'/api/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u})})).json();
+  if(!d.success){btn.disabled=false;return}
+  const now=!was;
+  Q(`.fb[data-username="${cssEsc(u)}"]`).forEach(b=>{b.dataset.following=now?1:0;b.classList.toggle('on',now);b.innerHTML=fbIn(now);b.disabled=false});
+  TABS.forEach(t=>S[t].posts.forEach(p=>{if(p.username===u)p.isFollowing=now}));
+  if(cur==='following'&&!now&&!searching){S.following.posts=S.following.posts.filter(p=>p.username!==u);S.following.rendered=S.following.posts.length;dropCards(c=>c.dataset.u===u)}
+ }catch(e){console.error(e);btn.disabled=false}
+}
+async function toggleLike(btn,id){
+ if(btn._b)return;btn._b=1;const p=findPost(id),was=btn.classList.contains('on'),base=p?+p.likesCount||0:0,n=btn.querySelector('.n');
+ btn.classList.toggle('on',!was);pop(btn);roll(n,fc(Math.max(0,base+(was?-1:1))));
+ try{
+  const d=await(await fetch(`/api/insights/posts/${id}/like`,{method:'POST'})).json();
+  if(!d.success)throw 0;const liked=!!d.data.liked,c=d.data.likesCount??0;
+  btn.classList.toggle('on',liked);roll(n,fc(c));patchPost(id,{isLiked:liked,likesCount:c});
+ }catch(e){btn.classList.toggle('on',was);roll(n,fc(base))}
+ finally{btn._b=0}
+}
+async function toggleSave(btn,id){
+ if(btn._b)return;btn._b=1;const p=findPost(id),was=btn.classList.contains('on'),base=p?+p.bookmarksCount||0:0,n=btn.querySelector('.n');
+ btn.classList.toggle('on',!was);pop(btn);roll(n,fc(Math.max(0,base+(was?-1:1))));
+ try{
+  const d=await(await fetch(`/api/posts/${id}/bookmark`,{method:'POST'})).json();
+  if(!d.success)throw 0;const on=!!d.data.bookmarked,c=d.data.saveCount;
+  btn.classList.toggle('on',on);if(c!=null)roll(n,fc(c));patchPost(id,{isBookmarked:on,...(c!=null?{bookmarksCount:c}:{})});
+  if(cur==='bookmarks'&&!on&&!searching){S.bookmarks.posts=S.bookmarks.posts.filter(x=>String(x._id)!==String(id));S.bookmarks.rendered=S.bookmarks.posts.length;dropCards(c=>c.dataset.id===String(id))}
+ }catch(e){btn.classList.toggle('on',was);roll(n,fc(base))}
+ finally{btn._b=0}
 }
 
-/* ═══════════════════════════════════════════════════════
-   FETCH FEED
-   ═══════════════════════════════════════════════════════ */
-async function fetchFeed(tab) {
-  const state = tabState[tab];
-  if (state.fetching || !state.hasMore) return;
-  state.fetching = true;
-
-  const container = document.getElementById('feedContainer');
-
-  if (state.page === 0) {
-    container.innerHTML = `<div class="loading-state"><span class="spinner-inline"></span>Loading posts…</div>`;
-    document.getElementById('loadMoreWrap').style.display = 'none';
-  }
-
-  try {
-    const nextPage = state.page + 1;
-    const r = await fetch(`${FEED_ENDPOINTS[tab]}?page=${nextPage}&limit=${PAGE_SIZE}`);
-    const d = await r.json();
-
-    if (!d.success) {
-      if (r.status === 401) { window.location.href = '/login'; return; }
-      container.innerHTML = `<div class="empty-state">${escapeHtml(d.message || 'Failed to load posts.')}</div>`;
-      return;
-    }
-
-    state.posts = state.posts.concat(d.data.posts || []);
-    state.page = d.data.page || nextPage;
-    state.hasMore = !!d.data.hasMore;
-    state.loaded = true;
-    if (nextPage === 1 && tab !== 'bookmarks') state.sinceTimestamp = new Date().toISOString();
-
-    if (tab === currentTab && !activeSearchQuery) renderFeed(tab);
-
-  } catch (e) {
-    console.error(`fetchFeed(${tab}) error:`, e);
-    if (tab === currentTab && !state.posts.length) {
-      container.innerHTML = `<div class="empty-state">Network error while loading posts.</div>`;
-    }
-  } finally {
-    state.fetching = false;
-  }
+/* ── search (client-side over loaded posts, same as before) ── */
+let sdeb=null;
+const qEl=$('q'),sbox=$('sbox');
+function syncBox(){sbox.classList.toggle('has',!!qEl.value)}
+qEl.addEventListener('input',()=>{syncBox();clearTimeout(sdeb);sdeb=setTimeout(()=>runSearch(qEl.value.trim()),300)});
+qEl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(sdeb);runSearch(qEl.value.trim())}else if(e.key==='Escape'){clearSearch();qEl.blur()}});
+$('sx').onclick=()=>{clearSearch();qEl.focus()};
+$('sbtn').onclick=()=>{$('bar').classList.add('sr');qEl.focus()};
+$('cancel').onclick=()=>{clearSearch();$('bar').classList.remove('sr')};
+addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('bar').classList.add('sr');qEl.focus()}});
+function searchTag(t){qEl.value='#'+t;syncBox();scrollTo({top:0,behavior:'smooth'});runSearch('#'+t)}
+async function runSearch(q){
+ searching=q;if(!q){clearSearch();return}
+ const s=S[cur];if(!s.loaded&&!s.fetching)await fetchFeed(cur);
+ const tag=q.startsWith('#'),term=(tag?q.slice(1):q).toLowerCase();
+ const m=S[cur].posts.filter(p=>{const h=(p.hashtags||[]).some(x=>x.toLowerCase().includes(term)),n=(p.author?.displayName||'').toLowerCase().includes(term)||(p.username||'').toLowerCase().includes(term);return tag?h:(h||n)});
+ const r=$('sres');r.classList.add('show');
+ r.innerHTML=`<span><b>${m.length}</b> result${m.length===1?'':'s'} for "${esc(q)}"${S[cur].hasMore?' in loaded posts':''}</span><span>${S[cur].hasMore?'<button type="button" onclick="searchMore()">Load more posts</button> ':''}<button type="button" onclick="clearSearch()">Clear</button></span>`;
+ $('feed').innerHTML=m.length?m.map(postHtml).join(''):'<div class="empty">No posts match that search.</div>';
+ $('feed').querySelectorAll('.pc').forEach(c=>{c.dataset.o=1;io.observe(c)});foot();
+}
+async function searchMore(){await fetchFeed(cur);if(searching)runSearch(searching)}
+function clearSearch(){
+ if(!searching&&!qEl.value){$('sres').classList.remove('show');return}
+ searching='';qEl.value='';syncBox();$('sres').classList.remove('show');renderFeed(cur);
 }
 
-function loadMore() {
-  const btn = document.getElementById('loadMoreBtn');
-  btn.disabled = true;
-  btn.textContent = 'Loading…';
-  fetchFeed(currentTab).finally(() => {
-    btn.disabled = false;
-    btn.textContent = 'Load more';
-  });
+/* ── new posts banner ── */
+async function pollNew(){
+ if(cur==='bookmarks'||searching||!S[cur].since)return;
+ try{const d=await(await fetch(`/api/posts/new-count?since=${encodeURIComponent(S[cur].since)}${cur==='following'?'&feed=following':''}`)).json();
+  const c=d.success&&d.data?.count||0;if(c>0){$('nbt').textContent=c===1?'1 new post':`${c} new posts`;$('nb').classList.add('show')}}catch(e){}
 }
+function refreshNew(){$('nb').classList.remove('show');S[cur]=fresh();scrollTo({top:0,behavior:'smooth'});fetchFeed(cur)}
 
-/* ═══════════════════════════════════════════════════════
-   INFINITE SCROLL
-   ═══════════════════════════════════════════════════════ */
-const LOOKAHEAD_FROM_END = 3;
-let infiniteObserver = null;
-
-function setupInfiniteScroll() {
-  if (activeSearchQuery) return;
-  const sentinel = document.getElementById('infiniteSentinel');
-  if (!sentinel) return;
-
-  if (!infiniteObserver && 'IntersectionObserver' in window) {
-    infiniteObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) fetchFeed(currentTab);
-      });
-    }, { rootMargin: '600px 0px 600px 0px', threshold: 0 });
-  }
-
-  const state = tabState[currentTab];
-  const cards = document.querySelectorAll('#feedContainer .post-card');
-  if (infiniteObserver) {
-    infiniteObserver.disconnect();
-    const triggerIndex = Math.max(0, cards.length - LOOKAHEAD_FROM_END);
-    const triggerCard = cards[triggerIndex];
-    if (triggerCard && state.hasMore) {
-      infiniteObserver.observe(triggerCard);
-    } else if (state.hasMore) {
-      infiniteObserver.observe(sentinel);
-    }
-  }
-
-  document.getElementById('loadMoreWrap').style.display = 'none';
+/* ── lightbox ── */
+let lb={m:[],i:0,id:null},tx=0;
+function openLb(id,i){const p=findPost(id);if(!p||!p.media||!p.media.length)return;lb={m:p.media,i:Math.min(i,p.media.length-1),id};
+ $('lbt').innerHTML=lb.m.map((m,k)=>`<button class="th" data-i="${k}" aria-label="Media ${k+1}">${m.type==='video'?`<video src="${esc(m.url)}#t=0.1" preload="metadata" muted></video>`:`<img src="${esc(m.url)}" alt=""/>`}</button>`).join('');
+ $('lbt').style.display=lb.m.length>1?'flex':'none';drawLb();$('lb').classList.add('open');document.body.style.overflow='hidden'}
+function closeLb(){$('lb').classList.remove('open');$('lbm').innerHTML='';document.body.style.overflow=document.body.classList.contains('mo')?'hidden':'';lb.m=[]}
+function drawLb(){
+ const m=lb.m[lb.i],n=lb.m.length;
+ $('lbm').innerHTML=m.type==='video'?`<video src="${esc(m.url)}" controls autoplay playsinline></video>`:`<img src="${esc(m.url)}" alt="Post media"/>`;
+ const v=$('lbm').querySelector('video');if(v)v.addEventListener('play',()=>{if(lb.id&&!watched.has(lb.id)){watched.add(lb.id);trackAct(lb.id,'watch_video')}});
+ $('lbc').textContent=n>1?`${lb.i+1} / ${n}`:'';
+ $('lbp').style.display=$('lbn').style.display=n>1?'grid':'none';$('lbp').classList.toggle('dis',lb.i===0);$('lbn').classList.toggle('dis',lb.i===n-1);
+ Q('#lbt .th').forEach((t,k)=>{t.classList.toggle('on',k===lb.i);if(k===lb.i)t.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})});
 }
+function stepLb(d){const n=lb.i+d;if(!lb.m.length||n<0||n>=lb.m.length)return;lb.i=n;drawLb()}
+$('lbx').onclick=closeLb;$('lbp').onclick=()=>stepLb(-1);$('lbn').onclick=()=>stepLb(1);
+$('lb').addEventListener('click',e=>{if(e.target.id==='lb'||e.target.id==='lbm')closeLb();const t=e.target.closest('.th');if(t){lb.i=+t.dataset.i;drawLb()}});
+$('lb').addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+$('lb').addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)stepLb(d<0?1:-1)});
+addEventListener('keydown',e=>{if(!$('lb').classList.contains('open'))return;if(e.key==='ArrowLeft')stepLb(-1);else if(e.key==='ArrowRight')stepLb(1);else if(e.key==='Escape')closeLb()});
 
-/* ═══════════════════════════════════════════════════════
-   SEARCH POSTS BY HASHTAG OR DISPLAY NAME
-   ═══════════════════════════════════════════════════════ */
-let activeSearchQuery = '';
-let searchDebounceTimer = null;
-
-function handleSearchInput(e) {
-  clearTimeout(searchDebounceTimer);
-  const value = e.target.value;
-  document.getElementById('searchClearBtn').style.display = value ? 'block' : 'none';
-  searchDebounceTimer = setTimeout(() => runPostSearch(value.trim()), 300);
+/* ── market socket + top 3 ── */
+const COINS=[{id:'bitcoin',sym:'BTC',name:'Bitcoin',c:'#f7931a'},{id:'ethereum',sym:'ETH',name:'Ethereum',c:'#627eea'},{id:'solana',sym:'SOL',name:'Solana',c:'#9945ff'}];
+let mk={},R={},built=false,prev={},hist={},lastPush=0;
+function spark(a,w,h){if(a.length<2)return'';const lo=Math.min(...a),hi=Math.max(...a),r=hi-lo||1;return'M'+a.map((v,i)=>(i/(a.length-1)*w).toFixed(1)+','+(h-3-((v-lo)/r)*(h-6)).toFixed(1)).join(' L')}
+function buildTop(){
+ const live=COINS.filter(c=>mk[c.id]);if(!live.length)return;
+ $('top3').innerHTML=live.map(c=>`<div class="cr" data-k="${c.id}"><i class="cn" style="--c:${c.c}">${c.sym}</i><div class="ci"><b>${c.name}</b><span>${c.sym}</span></div><svg class="sp" viewBox="0 0 56 24" preserveAspectRatio="none"><path d=""/></svg><div class="cq"><span class="pc2 px"></span><div class="ch"></div></div></div>`).join('');
+ $('pulse').innerHTML=live.map(c=>`<a class="pl" href="/dashboard#market" data-k="${c.id}"><i class="cn" style="--c:${c.c}">${c.sym}</i><span class="pr"></span><em class="ch"></em></a>`).join('')+'<a class="pl" href="#fg" id="plfg" onclick="return false"><b>F&amp;G</b><span id="plv">--</span></a>';
+ R={};Q('#top3 .cr').forEach(r=>{R[r.dataset.k]={p:r.querySelector('.px'),c:r.querySelector('.ch'),s:r.querySelector('.sp')}});
+ Q('#pulse .pl[data-k]').forEach(r=>{R['m'+r.dataset.k]={p:r.querySelector('.pr'),c:r.querySelector('.ch')}});
+ built=true;if(lastFG!=null)paintPulseFG();
 }
-
-function handleSearchKeydown(e) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    clearTimeout(searchDebounceTimer);
-    runPostSearch(e.target.value.trim());
-  } else if (e.key === 'Escape') {
-    clearPostSearch();
-  }
+function renderTop(){
+ if(!built)buildTop();if(!built)return;
+ const push=Date.now()-lastPush>1000;if(push)lastPush=Date.now();
+ COINS.forEach(c=>{const d=mk[c.id],r=R[c.id];if(!d||!r)return;
+  const p=d.changePct||0,cl=p>=0?'up':'down',old=prev[c.id];
+  if(push){(hist[c.id]=hist[c.id]||[]).push(d.price);if(hist[c.id].length>60)hist[c.id].shift()}
+  r.p.textContent=fmtP(d.price);if(old!==undefined&&old!==d.price){r.p.classList.remove('fu','fd');void r.p.offsetWidth;r.p.classList.add(d.price>old?'fu':'fd')}
+  r.c.textContent=pct(p);r.c.className='ch '+cl;r.s.classList.toggle('dn',p<0);r.s.firstChild.setAttribute('d',spark(hist[c.id]||[],56,24));
+  const m=R['m'+c.id];if(m){m.p.textContent=fmtP(d.price);m.c.textContent=pct(p);m.c.className='ch '+cl}
+  prev[c.id]=d.price});
 }
-
-async function runPostSearch(query) {
-  activeSearchQuery = query;
-  if (!query) { clearPostSearch(); return; }
-
-  const state = tabState[currentTab];
-  if (!state.loaded && !state.fetching) { await fetchFeed(currentTab); }
-
-  const isHashtagSearch = query.startsWith('#');
-  const term = (isHashtagSearch ? query.slice(1) : query).toLowerCase();
-
-  const matches = tabState[currentTab].posts.filter(post => {
-    const hashtagHit = (post.hashtags || []).some(h => h.toLowerCase().includes(term));
-    const nameHit = (post.author?.displayName || '').toLowerCase().includes(term)
-      || (post.username || '').toLowerCase().includes(term);
-    return isHashtagSearch ? hashtagHit : (hashtagHit || nameHit);
-  });
-
-  renderSearchResults(query, matches);
+let mws=null,mrt=null;
+function connectMarket(){
+ mws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/market-data`);
+ mws.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.type==='snapshot'&&m.data){mk=m.data;renderTop()}}catch(e){}};
+ mws.onclose=()=>{clearTimeout(mrt);mrt=setTimeout(connectMarket,3000)};
 }
+setTimeout(()=>{if(!built&&$('top3'))$('top3').innerHTML='<div class="wmsg">Couldn\'t reach the live price feed. Retrying…</div>'},7000);
 
-function renderSearchResults(query, matches) {
-  document.getElementById('infiniteSentinel').style.display = 'none';
-  document.getElementById('loadMoreWrap').style.display = 'none';
-  if (infiniteObserver) infiniteObserver.disconnect();
-
-  const container = document.getElementById('feedContainer');
-  const banner = `<div class="search-active-banner show">
-      <span>${matches.length} result${matches.length === 1 ? '' : 's'} for "${escapeHtml(query)}"</span>
-      <button type="button" onclick="clearPostSearch()">Clear</button>
-    </div>`;
-
-  if (!matches.length) {
-    container.innerHTML = banner + `<div class="empty-state">No posts match that search yet.</div>`;
-    return;
-  }
-
-  container.innerHTML = banner + matches.map((post, idx) => renderPostCardHtml(post, `search-${idx}`)).join('');
-
-  requestAnimationFrame(attachClampReadMore);
-  setupViewTracking();
-  setupVideoWatchTracking();
+/* ── top creators ── */
+async function loadCreators(){
+ const l=$('creators');
+ try{const d=await(await fetch('/api/top-creators')).json();if(!d.success)throw 0;
+  const t=(d.data.creators||[]).slice(0,3);if(!t.length){l.innerHTML='<div class="wmsg">No creators to show yet.</div>';return}
+  l.innerHTML=t.map((c,i)=>{const n=c.displayName||c.username,av=c.avatarUrl?`<img src="${esc(c.avatarUrl)}" alt=""/>`:esc(n.slice(0,2).toUpperCase());
+   return`<div class="cr" data-u="${esc(c.username)}" data-self="${c.isSelf?1:0}"><span class="rk">${i+1}</span><div class="av2" data-go="1">${av}</div><div class="ci" data-go="1"><b>${esc(n)}</b><span>@${esc(c.username)}</span></div>${c.isSelf?'':`<button type="button" class="fb${c.isFollowing?' on':''}" data-act="follow" data-username="${esc(c.username)}" data-following="${c.isFollowing?1:0}">${fbIn(c.isFollowing)}</button>`}</div>`}).join('');
+ }catch(e){l.innerHTML='<div class="wmsg">Couldn\'t load top creators.</div>'}
 }
-
-function clearPostSearch() {
-  activeSearchQuery = '';
-  const input = document.getElementById('postSearchInput');
-  if (input) input.value = '';
-  document.getElementById('searchClearBtn').style.display = 'none';
-  document.getElementById('infiniteSentinel').style.display = '';
-  renderFeed(currentTab);
-}
-
-/* ═══════════════════════════════════════════════════════
-   POST RENDER HELPERS
-   ═══════════════════════════════════════════════════════ */
-function parsePostContent(raw) {
-  const text = raw || '';
-  const match = text.match(/^##[ \t]+(.+?)(?:\r?\n)([\s\S]*)$/);
-  if (match) return { title: match[1].trim(), body: match[2].replace(/^\r?\n+/, '') };
-  return { title: null, body: text };
-}
-
-function formatCount(n) {
-  n = Number(n) || 0;
-  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
-  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
-  return String(n);
-}
-
-function formatPostDate(dateInput) {
-  if (!dateInput) return { short: '', full: '' };
-  const d = new Date(dateInput);
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  const short = d.toLocaleDateString('en-US', sameYear
-    ? { month: 'short', day: 'numeric' }
-    : { month: 'short', day: 'numeric', year: 'numeric' });
-  const full = d.toLocaleString();
-  return { short, full };
-}
-
-const ICON_LIKE     = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.6z"/></svg>';
-const ICON_UP        = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l8 10h-5v6h-6v-6H4z"/></svg>';
-const ICON_DOWN      = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20l-8-10h5V4h6v6h5z"/></svg>';
-const ICON_COMMENT   = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.4 8.4 8.3 8.3 0 0 1-3.8-.9L3 21l1.9-5.7a8.3 8.3 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.5 3h.1A8.4 8.4 0 0 1 21 11.4v.1z"/></svg>';
-const ICON_VIEWS     = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
-const ICON_BOOKMARK  = '<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
-
-function sentimentPillHtml(sentiment) {
-  if (sentiment === 'bullish') return `<span class="sentiment-pill bullish">${ICON_UP}Bullish</span>`;
-  if (sentiment === 'bearish') return `<span class="sentiment-pill bearish">${ICON_DOWN}Bearish</span>`;
-  return '';
-}
-
-function hashtagsHtml(hashtags) {
-  if (!hashtags || !hashtags.length) return '';
-  return `<div class="post-hashtags">${hashtags.map(h => `<span class="hashtag-pill" onclick="event.stopPropagation(); searchByHashtagClick('${escapeHtml(h)}')">#${escapeHtml(h)}</span>`).join('')}</div>`;
-}
-
-function searchByHashtagClick(hashtag) {
-  const input = document.getElementById('postSearchInput');
-  const q = '#' + hashtag;
-  if (input) input.value = q;
-  document.getElementById('searchClearBtn').style.display = 'block';
-  runPostSearch(q);
-}
-
-function mediaTag(m) {
-  return m.type === 'video'
-    ? `<video src="${m.url}" controls playsinline></video>`
-    : `<img src="${m.url}" alt="post media" loading="lazy"/>`;
-}
-
-function mediaSliderHtml(media, uid, post) {
-  if (!media || !media.length) return '';
-  const slides = media.map(m => `<div class="slider-slide">${mediaTag(m)}</div>`).join('');
-
-  if (media.length === 1) {
-    return `<div class="sq-media" id="slider-${uid}" data-post-id="${post._id || ''}" data-index="0" data-count="1">
-      <div class="slider-stage"><div class="slider-track">${slides}</div></div>
-    </div>`;
-  }
-
-  const dots = media.map((_, i) => `<button class="slider-dot${i === 0 ? ' active' : ''}" data-idx="${i}"></button>`).join('');
-  return `<div class="sq-media" id="slider-${uid}" data-post-id="${post._id || ''}" data-index="0" data-count="${media.length}">
-    <div class="slider-stage"><div class="slider-track">${slides}</div></div>
-    <button class="slider-arrow prev disabled" data-dir="-1" title="Previous photo">‹</button>
-    <button class="slider-arrow next" data-dir="1" title="Next photo">›</button>
-    <div class="slider-dots">${dots}</div>
-    <div class="slider-counter">1 / ${media.length}</div>
-  </div>`;
-}
-
-/* ═══════════════════════════════════════════════════════
-   RENDER FEED
-   ═══════════════════════════════════════════════════════ */
-const EMPTY_STATE_HTML = {
-  discover:  `<div class="empty-state">No posts yet. Once people start posting, they'll show up here.</div>`,
-  following: `<div class="empty-state">You're not following anyone yet, or the creators you follow haven't posted.<br/><a href="/top-creators">Discover top creators →</a></div>`,
-  bookmarks: `<div class="empty-state">No bookmarks yet. Tap the bookmark icon on any post to save it here.</div>`,
-};
-
-function renderPostCardHtml(post, idxKey) {
-  const avatarHtml = post.author?.avatarUrl
-    ? `<img src="${post.author.avatarUrl}" alt="avatar"/>`
-    : (post.author?.displayName || post.username || '?').slice(0, 2).toUpperCase();
-
-  const { title, body } = parsePostContent(post.content);
-  const { short: whenShort, full: whenFull } = formatPostDate(post.createdAt);
-  const contentId = `sq-content-${idxKey}`;
-  const sliderUid = `${idxKey}-${post._id || ''}`;
-
-  const followBtnHtml = post.isSelf ? '' : `
-    <button type="button"
-            class="follow-btn${post.isFollowing ? ' following' : ''}"
-            data-username="${escapeHtml(post.username)}"
-            data-following="${post.isFollowing ? '1' : '0'}"
-            onclick="toggleFollow(this)">
-      ${post.isFollowing ? 'Following' : 'Follow'}
-    </button>`;
-
-  return `
-    <div class="post-card" data-post-id="${post._id || ''}" data-author="${escapeHtml(post.username)}" data-self="${post.isSelf ? '1' : '0'}" onclick="goToPost('${post._id}')">
-      <div class="post-header">
-        <div class="mini-avatar" data-open-profile="1">${avatarHtml}</div>
-        <div class="post-header-text">
-          <div class="who-row">
-            <span class="who" data-open-profile="1">${escapeHtml(post.author?.displayName || post.username)}</span>
-            ${sentimentPillHtml(post.sentiment)}
-          </div>
-          <div class="meta-row" title="${escapeHtml(whenFull)}">${escapeHtml(whenShort)}</div>
-        </div>
-      </div>
-      ${followBtnHtml}
-      ${title ? `<div class="post-title">${escapeHtml(title)}</div>` : ''}
-      <div class="post-content clamped" id="${contentId}">${escapeHtml(body)}</div>
-      ${mediaSliderHtml(post.media, sliderUid, post)}
-      ${hashtagsHtml(post.hashtags)}
-      <div class="post-footer">
-        <button type="button"
-                class="analytic-stat comment-btn"
-                data-post-id="${post._id}"
-                title="Comments">
-          ${ICON_COMMENT}<span class="comment-count">${formatCount(post.commentsCount || 0)}</span>
-        </button>
-        <button type="button"
-                class="analytic-stat like-btn${post.isLiked ? ' liked' : ''}"
-                data-post-id="${post._id}"
-                onclick="toggleLike(this)"
-                title="Likes">
-          ${ICON_LIKE}<span class="like-count">${formatCount(post.likesCount || 0)}</span>
-        </button>
-        <span class="analytic-stat" title="Views">
-          ${ICON_VIEWS}<span class="views-count">${formatCount(post.viewsCount || 0)}</span>
-        </span>
-        <button type="button"
-                class="analytic-stat bookmark-btn${post.isBookmarked ? ' bookmarked' : ''}"
-                data-post-id="${post._id}"
-                onclick="toggleBookmark(this)"
-                title="Bookmarks">
-          ${ICON_BOOKMARK}<span class="bookmark-count">${formatCount(post.bookmarksCount || 0)}</span>
-        </button>
-      </div>
-    </div>`;
-}
-
-function attachClampReadMore() {
-  /* content no longer expands inline — clicking the card navigates to the
-     full post page instead, so this is now a no-op kept for call-site
-     compatibility. */
-}
-
-function renderFeed(tab) {
-  const state = tabState[tab];
-  const container = document.getElementById('feedContainer');
-  const loadMoreWrap = document.getElementById('loadMoreWrap');
-
-  if (!state.posts.length) {
-    container.innerHTML = EMPTY_STATE_HTML[tab];
-    loadMoreWrap.style.display = 'none';
-    return;
-  }
-
-  container.innerHTML = state.posts.map((post, idx) => renderPostCardHtml(post, `${tab}-${idx}`)).join('');
-
-  requestAnimationFrame(attachClampReadMore);
-
-  loadMoreWrap.style.display = 'none';
-
-  setupViewTracking();
-  setupVideoWatchTracking();
-  setupInfiniteScroll();
-
-  const feedEndNoteId = 'feedEndNote';
-  document.getElementById(feedEndNoteId)?.remove();
-  if (!state.hasMore) {
-    container.insertAdjacentHTML('beforeend', `<div class="feed-end-note" id="${feedEndNoteId}">You're all caught up.</div>`);
-  }
-}
-
-/* ═══════════════════════════════════════════════════════
-   EVENT DELEGATION
-   ═══════════════════════════════════════════════════════ */
-document.getElementById('feedContainer').addEventListener('click', (e) => {
-  const openProfileEl = e.target.closest('[data-open-profile]');
-  if (openProfileEl) {
-    const card = openProfileEl.closest('.post-card');
-    if (card) {
-      const username = card.dataset.author;
-      const isSelf = card.dataset.self === '1';
-      if (!isSelf) trackOpenProfile(card.dataset.postId);
-      goToProfile(username, isSelf);
-    }
-    return;
-  }
-
-  const arrowBtn = e.target.closest('.slider-arrow');
-  if (arrowBtn) {
-    e.stopPropagation();
-    const wrap = arrowBtn.closest('.sq-media');
-    moveSlider(wrap, parseInt(arrowBtn.dataset.dir, 10));
-    return;
-  }
-
-  const dotBtn = e.target.closest('.slider-dot');
-  if (dotBtn) {
-    e.stopPropagation();
-    const wrap = dotBtn.closest('.sq-media');
-    goToSlide(wrap, parseInt(dotBtn.dataset.idx, 10));
-    return;
-  }
-
-  const mediaWrap = e.target.closest('.sq-media');
-  if (mediaWrap && e.target.tagName !== 'VIDEO') {
-    const postId = mediaWrap.dataset.postId;
-    const currentIdx = parseInt(mediaWrap.dataset.index, 10) || 0;
-    openLightboxForPost(postId, currentIdx);
-    return;
-  }
-
-  // Anything else inside the card (title, body text, hashtags area,
-  // whitespace) other than the header avatar/name, media, follow button,
-  // and the footer icon row (handled by their own onclick handlers, and
-  // excluded here so we don't double-fire / navigate away from a like or
-  // bookmark tap) takes the user to the full post page.
-  const footerEl = e.target.closest('.post-footer');
-  const followBtnEl = e.target.closest('.follow-btn');
-  if (footerEl || followBtnEl) return;
-
-  const card = e.target.closest('.post-card');
-  if (card && card.dataset.postId) {
-    goToPost(card.dataset.postId);
-  }
+$('creators').addEventListener('click',e=>{
+ const f=e.target.closest('[data-act=follow]');if(f){toggleFollow(f);return}
+ const g=e.target.closest('[data-go]');if(g){const r=g.closest('.cr');location.href=r.dataset.self==='1'?'/profile':`/profile/${encodeURIComponent(r.dataset.u)}`}
 });
 
-function goToProfile(username, isSelf) {
-  window.location.href = isSelf ? '/profile' : `/profile/${encodeURIComponent(username)}`;
+/* ── fear & greed (Binance 24h tickers, same formula) ── */
+const FGB=[{max:20,l:'Extreme Fear',c:'#ff4d5e'},{max:40,l:'Fear',c:'#f5a524'},{max:60,l:'Neutral',c:'#d9c400'},{max:80,l:'Greed',c:'#8fd919'},{max:100,l:'Extreme Greed',c:'#19d98b'}];
+let lastFG=null;
+(function(){const g=$('fgSeg'),pt=(t,r)=>[100-r*Math.cos(t*Math.PI/180),100-r*Math.sin(t*Math.PI/180)];
+ g.innerHTML=FGB.map((b,i)=>{const a=pt(i*36+3,80),z=pt((i+1)*36-3,80);return`<path d="M${a[0].toFixed(1)} ${a[1].toFixed(1)}A80 80 0 0 1 ${z[0].toFixed(1)} ${z[1].toFixed(1)}" stroke="${b.c}"/>`}).join('')})();
+function paintPulseFG(){const v=$('plv');if(v&&lastFG!=null){const b=FGB.find(x=>lastFG<=x.max)||FGB[4];v.textContent=Math.round(lastFG)+' '+b.l;v.style.color=b.c}}
+function paintFG(score){
+ const s=Math.max(0,Math.min(100,score)),b=FGB.find(x=>s<=x.max)||FGB[4],idx=FGB.indexOf(b);lastFG=s;
+ const el=$('fgScore'),from=+el.dataset.v||0,t0=performance.now();el.dataset.v=s;
+ (function f(t){const k=Math.min((t-t0)/900,1),e=1-Math.pow(1-k,3);el.textContent=Math.round(from+(s-from)*e);if(k<1)requestAnimationFrame(f)})(t0);
+ const l=$('fgLabel');l.textContent=b.l;l.style.color=b.c;
+ $('fgNeedle').style.transform=`rotate(${s/100*180-90}deg)`;
+ Q('#fgSeg path').forEach((p,i)=>p.classList.toggle('act',i===idx));paintPulseFG();
+}
+async function loadFG(){
+ try{const sy=encodeURIComponent(JSON.stringify(['BTCUSDT','ETHUSDT','BNBUSDT'])),r=await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${sy}`);if(!r.ok)throw 0;
+  const W={BTCUSDT:3,ETHUSDT:2,BNBUSDT:1};let sum=0,tw=0;(await r.json()).forEach(t=>{const w=W[t.symbol],p=parseFloat(t.priceChangePercent);if(w&&!isNaN(p)){sum+=p*w;tw+=w}});
+  if(!tw)throw 0;paintFG(Math.max(0,Math.min(100,50+sum/tw*6)));
+  $('fgNote').innerHTML='<i></i>Binance · live';
+ }catch(e){$('fgNote').textContent='Retrying…'}
+}
+$('gv').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)Q('#gv button').forEach(x=>x.classList.toggle('sel',x===b))});
+
+/* ── notifications badge + live social socket (unchanged contract) ── */
+async function notifBadge(){
+ try{const d=await(await fetch('/api/notifications/unread-count')).json();if(!d.success)return;const c=d.data.count;
+  Q('.nbadge').forEach(b=>{if(c>0){b.textContent=c>99?'99+':c;b.style.display='flex'}else b.style.display='none'})}catch(e){}
+}
+function toast(msg,id){
+ const st=$('toasts'),el=document.createElement('div');el.className='toast';el.innerHTML=`<i></i><span>${esc(msg)}</span>`;
+ el.onclick=()=>{const c=id&&document.querySelector(`.pc[data-id="${cssEsc(id)}"]`);if(c)c.scrollIntoView({behavior:'smooth',block:'center'});else if(id)location.href=`/post/${id}`};
+ st.appendChild(el);setTimeout(()=>{el.classList.add('fade');setTimeout(()=>el.remove(),300)},4500);while(st.children.length>4)st.removeChild(st.firstChild);
+}
+let sws=null,srt=null;
+async function connectSocial(){
+ try{const d=await(await fetch('/api/ws-token')).json();if(!d.success)return;
+  sws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/social?token=${encodeURIComponent(d.data.token)}`);
+  sws.onmessage=ev=>{try{const m=JSON.parse(ev.data);onSocial(m.event,m.data)}catch(e){}};
+  sws.onclose=()=>{clearTimeout(srt);srt=setTimeout(connectSocial,4000)};
+ }catch(e){clearTimeout(srt);srt=setTimeout(connectSocial,4000)}
+}
+function onSocial(ev,d){
+ if(ev==='post_liked'){patchPost(d.postId,{likesCount:d.likesCount});const n=document.querySelector(`.pc[data-id="${cssEsc(d.postId)}"] .l .n`);if(n)roll(n,fc(d.likesCount));if(d.liked)toast(`${d.actorUsername} liked your post`,d.postId)}
+ else if(ev==='new_comment'){patchPost(d.postId,{commentsCount:d.commentsCount});const n=document.querySelector(`.pc[data-id="${cssEsc(d.postId)}"] .c .n`);if(n)roll(n,fc(d.commentsCount));toast(`${d.actorUsername} commented on your post`,d.postId)}
+ else if(ev==='new_follower')toast(`${d.actorUsername} started following you`);
+ else if(ev==='notification')notifBadge();
 }
 
-function goToPost(postId) {
-  window.location.href = `/post/${postId}`;
-}
-
-function moveSlider(wrap, dir) {
-  const count = parseInt(wrap.dataset.count, 10) || 1;
-  const current = parseInt(wrap.dataset.index, 10) || 0;
-  goToSlide(wrap, Math.max(0, Math.min(count - 1, current + dir)));
-}
-
-function goToSlide(wrap, idx) {
-  const track = wrap.querySelector('.slider-track');
-  const count = parseInt(wrap.dataset.count, 10) || 1;
-  idx = Math.max(0, Math.min(count - 1, idx));
-
-  wrap.dataset.index = idx;
-  track.style.transform = `translateX(-${idx * 100}%)`;
-  wrap.querySelectorAll('.slider-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
-
-  const prevArrow = wrap.querySelector('.slider-arrow.prev');
-  const nextArrow = wrap.querySelector('.slider-arrow.next');
-  if (prevArrow) prevArrow.classList.toggle('disabled', idx === 0);
-  if (nextArrow) nextArrow.classList.toggle('disabled', idx === count - 1);
-
-  const counter = wrap.querySelector('.slider-counter');
-  if (counter) counter.textContent = `${idx + 1} / ${count}`;
-}
-
-/* ═══════════════════════════════════════════════════════
-   LIGHTBOX GALLERY
-   ═══════════════════════════════════════════════════════ */
-let lightboxMedia = [];
-let lightboxIndex = 0;
-
-function findPostById(postId) {
-  for (const tab of ALL_TABS) {
-    const p = tabState[tab].posts.find(p => String(p._id) === String(postId));
-    if (p) return p;
-  }
-  return null;
-}
-
-function openLightboxForPost(postId, startIndex) {
-  const post = findPostById(postId);
-  if (!post || !post.media || !post.media.length) return;
-
-  lightboxMedia = post.media;
-  lightboxIndex = Math.max(0, Math.min(lightboxMedia.length - 1, startIndex || 0));
-  renderLightbox();
-
-  document.getElementById('lightboxOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-}
-
-function closeLightbox() {
-  document.getElementById('lightboxOverlay').classList.remove('open');
-  document.getElementById('lightboxMediaWrap').innerHTML = '';
-  document.body.style.overflow = '';
-  lightboxMedia = [];
-}
-
-function renderLightbox() {
-  const m = lightboxMedia[lightboxIndex];
-  const wrap = document.getElementById('lightboxMediaWrap');
-  wrap.innerHTML = m.type === 'video'
-    ? `<video src="${m.url}" controls autoplay playsinline></video>`
-    : `<img src="${m.url}" alt="post media full view"/>`;
-
-  document.getElementById('lightboxCounter').textContent = `${lightboxIndex + 1} / ${lightboxMedia.length}`;
-  document.getElementById('lightboxCounter').style.display = lightboxMedia.length > 1 ? 'block' : 'none';
-
-  const prevBtn = document.getElementById('lightboxPrev');
-  const nextBtn = document.getElementById('lightboxNext');
-  const multi = lightboxMedia.length > 1;
-  prevBtn.style.display = multi ? 'flex' : 'none';
-  nextBtn.style.display = multi ? 'flex' : 'none';
-  prevBtn.classList.toggle('disabled', lightboxIndex === 0);
-  nextBtn.classList.toggle('disabled', lightboxIndex === lightboxMedia.length - 1);
-}
-
-function lightboxStep(dir) {
-  if (!lightboxMedia.length) return;
-  const next = lightboxIndex + dir;
-  if (next < 0 || next >= lightboxMedia.length) return;
-  lightboxIndex = next;
-  renderLightbox();
-}
-
-document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
-document.getElementById('lightboxPrev').addEventListener('click', () => lightboxStep(-1));
-document.getElementById('lightboxNext').addEventListener('click', () => lightboxStep(1));
-document.getElementById('lightboxOverlay').addEventListener('click', (e) => {
-  if (e.target.id === 'lightboxOverlay') closeLightbox();
-});
-
-document.addEventListener('keydown', (e) => {
-  const overlay = document.getElementById('lightboxOverlay');
-  if (!overlay.classList.contains('open')) return;
-  if (e.key === 'ArrowLeft') { e.preventDefault(); lightboxStep(-1); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); lightboxStep(1); }
-  else if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); }
-});
-
-/* ═══════════════════════════════════════════════════════
-   PERSONALIZATION TRACKING
-   ═══════════════════════════════════════════════════════ */
-function setupViewTracking() {
-  if (!('IntersectionObserver' in window)) return;
-
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (!entry.isIntersecting) return;
-      const postId = entry.target.dataset.postId;
-      if (!postId || viewedPostIds.has(postId)) return;
-      viewedPostIds.add(postId);
-      fetch(`/api/posts/${postId}/view`, { method: 'POST' }).catch(() => {});
-      observer.unobserve(entry.target);
-    });
-  }, { threshold: 0.5 });
-
-  document.querySelectorAll('#feedContainer .post-card[data-post-id]').forEach(card => {
-    if (card.dataset.postId) observer.observe(card);
-  });
-}
-
-function setupVideoWatchTracking() {
-  document.querySelectorAll('#feedContainer video').forEach(video => {
-    const card = video.closest('.post-card');
-    const postId = card?.dataset.postId;
-    if (!postId) return;
-
-    video.addEventListener('play', () => {
-      if (watchedVideoIds.has(postId)) return;
-      watchedVideoIds.add(postId);
-      trackActivity(postId, 'watch_video');
-    }, { once: false });
-  });
-}
-
-function trackOpenProfile(postId) {
-  if (!postId) return;
-  trackActivity(postId, 'open_profile');
-}
-
-function trackActivity(postId, activityType) {
-  fetch(`/api/posts/${postId}/activity`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ activityType }),
-  }).catch(() => {});
-}
-
-/* ═══════════════════════════════════════════════════════
-   FOLLOW / UNFOLLOW
-   ═══════════════════════════════════════════════════════ */
-async function toggleFollow(btn) {
-  const username = btn.dataset.username;
-  const isFollowing = btn.dataset.following === '1';
-  const endpoint = isFollowing ? '/api/unfollow' : '/api/follow';
-
-  btn.disabled = true;
-
-  try {
-    const r = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username }),
-    });
-    const d = await r.json();
-
-    if (!d.success) {
-      btn.disabled = false;
-      return;
-    }
-
-    const nowFollowing = !isFollowing;
-
-    document.querySelectorAll(`.follow-btn[data-username="${cssEscape(username)}"]`).forEach(b => {
-      b.dataset.following = nowFollowing ? '1' : '0';
-      b.classList.toggle('following', nowFollowing);
-      b.textContent = nowFollowing ? 'Following' : 'Follow';
-      b.disabled = false;
-    });
-
-    document.querySelectorAll(`.creator-follow-btn[data-username="${cssEscape(username)}"]`).forEach(b => {
-      b.dataset.following = nowFollowing ? '1' : '0';
-      b.classList.toggle('following', nowFollowing);
-      b.textContent = nowFollowing ? 'Following' : 'Follow';
-      b.disabled = false;
-    });
-
-    ALL_TABS.forEach(tab => {
-      tabState[tab].posts.forEach(p => {
-        if (p.username === username) p.isFollowing = nowFollowing;
-      });
-    });
-
-    if (currentTab === 'following' && !nowFollowing) {
-      tabState.following.posts = tabState.following.posts.filter(p => p.username !== username);
-      renderFeed('following');
-    }
-
-  } catch (e) {
-    console.error('toggleFollow error:', e);
-    btn.disabled = false;
-  }
-}
-
-/* ═══════════════════════════════════════════════════════
-   LIKE / UNLIKE (post)
-   ═══════════════════════════════════════════════════════ */
-async function toggleLike(btn) {
-  const postId = btn.dataset.postId;
-  if (!postId) return;
-
-  btn.disabled = true;
-
-  try {
-    const r = await fetch(`/api/insights/posts/${postId}/like`, { method: 'POST' });
-    const d = await r.json();
-
-    if (!d.success) { btn.disabled = false; return; }
-
-    const liked = !!d.data.liked;
-    const likesCount = d.data.likesCount ?? 0;
-
-    btn.classList.toggle('liked', liked);
-    btn.querySelector('.like-count').textContent = formatCount(likesCount);
-
-    ALL_TABS.forEach(tab => {
-      const p = tabState[tab].posts.find(p => String(p._id) === String(postId));
-      if (p) { p.isLiked = liked; p.likesCount = likesCount; }
-    });
-
-  } catch (e) {
-    console.error('toggleLike error:', e);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-/* ═══════════════════════════════════════════════════════
-   BOOKMARK
-   ═══════════════════════════════════════════════════════ */
-async function toggleBookmark(btn) {
-  const postId = btn.dataset.postId;
-  if (!postId) return;
-
-  btn.disabled = true;
-
-  try {
-    const r = await fetch(`/api/posts/${postId}/bookmark`, { method: 'POST' });
-    const d = await r.json();
-    if (!d.success) return;
-
-    const bookmarked = !!d.data.bookmarked;
-    const saveCount = d.data.saveCount ?? null;
-
-    btn.classList.toggle('bookmarked', bookmarked);
-    if (saveCount !== null) {
-      const countEl = btn.querySelector('.bookmark-count');
-      if (countEl) countEl.textContent = formatCount(saveCount);
-    }
-
-    ALL_TABS.forEach(tab => {
-      const p = tabState[tab].posts.find(p => String(p._id) === String(postId));
-      if (p) {
-        p.isBookmarked = bookmarked;
-        if (saveCount !== null) p.bookmarksCount = saveCount;
-      }
-    });
-
-    if (currentTab === 'bookmarks' && !bookmarked) {
-      tabState.bookmarks.posts = tabState.bookmarks.posts.filter(p => String(p._id) !== String(postId));
-      renderFeed('bookmarks');
-    }
-  } catch (e) {
-    console.error('toggleBookmark error:', e);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-/* ═══════════════════════════════════════════════════════
-   NEW-POSTS BANNER
-   ═══════════════════════════════════════════════════════ */
-const NEW_POSTS_POLL_MS = 20000;
-
-async function pollNewPostsCount() {
-  if (currentTab === 'bookmarks' || activeSearchQuery) return;
-  const state = tabState[currentTab];
-  if (!state.sinceTimestamp) return;
-
-  try {
-    const feedParam = currentTab === 'following' ? '&feed=following' : '';
-    const r = await fetch(`/api/posts/new-count?since=${encodeURIComponent(state.sinceTimestamp)}${feedParam}`);
-    const d = await r.json();
-    if (!d.success) return;
-
-    const count = d.data?.count || 0;
-    if (count > 0) showNewPostsBanner(count);
-  } catch (e) { /* silent */ }
-}
-
-function showNewPostsBanner(count) {
-  const banner = document.getElementById('newPostsBanner');
-  document.getElementById('newPostsBannerText').textContent =
-    count === 1 ? '1 new post' : `${count} new posts`;
-  banner.classList.add('show');
-}
-
-function hideNewPostsBanner() {
-  document.getElementById('newPostsBanner').classList.remove('show');
-}
-
-function refreshWithNewPosts() {
-  hideNewPostsBanner();
-  const tab = currentTab;
-  tabState[tab] = { posts: [], page: 0, hasMore: true, loaded: false, sinceTimestamp: null, fetching: false };
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  fetchFeed(tab);
-}
-
-/* ═══════════════════════════════════════════════════════
-   RIGHT-PANEL WIDGETS: Top 3 Cryptocurrencies + Top Creators
-   ═══════════════════════════════════════════════════════ */
-const TOP3_COINS = [
-  { id: 'bitcoin',  symbol: 'BTC', name: 'Bitcoin',  cls: 'btc', icon: '₿', tag: 'Trending' },
-  { id: 'ethereum', symbol: 'ETH', name: 'Ethereum', cls: 'eth', icon: 'Ξ', tag: 'Riser' },
-  { id: 'solana',   symbol: 'SOL', name: 'Solana',   cls: 'sol', icon: 'S', tag: 'Hot' },
-];
-
-let marketSocket = null;
-let marketReconnectTimer = null;
-let marketConnectTimeoutTimer = null;
-let marketLiveData = {};
-let marketSocketEverConnected = false;
-
-function connectMarketSocket() {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const url = `${proto}://${location.host}/ws/market-data`;
-  marketSocket = new WebSocket(url);
-
-  clearTimeout(marketConnectTimeoutTimer);
-  marketConnectTimeoutTimer = setTimeout(() => {
-    if (!marketSocketEverConnected) {
-      document.getElementById('crypto3List').innerHTML =
-        `<div class="widget-error">Couldn't reach the live price feed (ws://…${WS_MARKET_PATH}). Retrying…</div>`;
-    }
-  }, 6000);
-
-  marketSocket.onopen = () => {
-    marketSocketEverConnected = true;
-    clearTimeout(marketConnectTimeoutTimer);
-  };
-
-  marketSocket.onmessage = (event) => {
-    try {
-      const msg = JSON.parse(event.data);
-      if (msg.type === 'snapshot' && msg.data) {
-        marketLiveData = msg.data;
-        renderTop3Crypto();
-      }
-    } catch (e) { /* ignore malformed frame */ }
-  };
-
-  marketSocket.onclose = () => {
-    clearTimeout(marketReconnectTimer);
-    marketReconnectTimer = setTimeout(connectMarketSocket, 3000);
-  };
-
-  marketSocket.onerror = () => { /* onclose will handle reconnect */ };
-}
-const WS_MARKET_PATH = '/ws/market-data';
-
-function formatWidgetPrice(n) {
-  if (n === undefined || n === null || isNaN(n)) return '—';
-  if (n >= 1000) return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  if (n >= 1)    return '$' + n.toFixed(2);
-  return '$' + n.toFixed(4);
-}
-
-function renderTop3Crypto() {
-  const list = document.getElementById('crypto3List');
-  const rows = TOP3_COINS.map(coin => {
-    const data = marketLiveData[coin.id];
-    if (!data) return null;
-    const pct = data.changePct || 0;
-    const sign = pct >= 0 ? '+' : '';
-    const cls = pct >= 0 ? 'up' : 'down';
-    return `
-      <div class="crypto3-row">
-        <div class="crypto3-icon ${coin.cls}">${coin.icon}</div>
-        <div class="crypto3-info">
-          <div class="crypto3-symbol-row">
-            <span class="crypto3-symbol">${coin.symbol}</span>
-            <span class="crypto3-tag">${coin.tag}</span>
-          </div>
-          <div class="crypto3-price">${formatWidgetPrice(data.price)}</div>
-        </div>
-        <div class="crypto3-change ${cls}">${sign}${pct.toFixed(2)}%</div>
-      </div>`;
-  }).filter(Boolean);
-
-  list.innerHTML = rows.length
-    ? rows.join('')
-    : `<div class="widget-skeleton"><span class="spinner-inline"></span>Waiting for live prices…</div>`;
-}
-
-/* ── Top Creators ── */
-async function loadTopCreatorsWidget() {
-  const list = document.getElementById('topCreatorsList');
-  const MEDALS = ['🥇', '🥈', '🥉'];
-
-  try {
-    const r = await fetch('/api/top-creators');
-    const d = await r.json();
-    if (!d.success) throw new Error(d.message || 'Failed to load');
-
-    const top3 = (d.data.creators || []).slice(0, 3);
-    if (!top3.length) {
-      list.innerHTML = `<div class="widget-skeleton">No creators to show yet.</div>`;
-      return;
-    }
-
-    list.innerHTML = top3.map((c, i) => {
-      const avatarHtml = c.avatarUrl
-        ? `<img src="${c.avatarUrl}" alt="avatar"/>`
-        : (c.displayName || c.username || '?').slice(0, 2).toUpperCase();
-
-      const followBtnHtml = c.isSelf ? '' : `
-        <button type="button"
-                class="creator-follow-btn${c.isFollowing ? ' following' : ''}"
-                data-username="${escapeHtml(c.username)}"
-                data-following="${c.isFollowing ? '1' : '0'}"
-                onclick="toggleFollow(this)">
-          ${c.isFollowing ? 'Following' : 'Follow'}
-        </button>`;
-
-      return `
-        <div class="creator-row" data-username="${escapeHtml(c.username)}">
-          <div class="creator-rank">${MEDALS[i] || (i + 1)}</div>
-          <div class="creator-avatar" onclick="goToProfile('${escapeHtml(c.username)}', ${c.isSelf ? 'true' : 'false'})">${avatarHtml}</div>
-          <div class="creator-info" onclick="goToProfile('${escapeHtml(c.username)}', ${c.isSelf ? 'true' : 'false'})">
-            <div class="creator-name">${escapeHtml(c.displayName || c.username)}</div>
-            <div class="creator-handle">@${escapeHtml(c.username)}</div>
-          </div>
-          ${followBtnHtml}
-        </div>`;
-    }).join('');
-  } catch (e) {
-    console.error('loadTopCreatorsWidget error:', e);
-    list.innerHTML = `<div class="widget-skeleton">Couldn't load top creators.</div>`;
-  }
-}
-
-/* ═══════════════════════════════════════════════════════
-   FEAR & GREED INDEX WIDGET
-   ═══════════════════════════════════════════════════════ */
-const FG_LABELS = [
-  { max: 20,  label: 'Extreme Fear',  color: '#ef4444' },
-  { max: 40,  label: 'Fear',          color: '#f59e0b' },
-  { max: 60,  label: 'Neutral',       color: '#eab308' },
-  { max: 80,  label: 'Greed',         color: '#84cc16' },
-  { max: 100, label: 'Extreme Greed', color: '#22c55e' },
-];
-const FG_ARC_LENGTH = Math.PI * 85;
-const BINANCE_24HR_URL = 'https://api.binance.com/api/v3/ticker/24hr';
-const FG_POLL_MS = 30000;
-
-function labelForScore(score) {
-  return FG_LABELS.find(b => score <= b.max) || FG_LABELS[FG_LABELS.length - 1];
-}
-
-function renderFearGreedGauge(score) {
-  const clamped = Math.max(0, Math.min(100, score));
-
-  document.getElementById('fgScore').textContent = Math.round(clamped);
-  const bucket = labelForScore(clamped);
-  const labelEl = document.getElementById('fgLabel');
-  labelEl.textContent = bucket.label;
-  labelEl.style.color = bucket.color;
-  labelEl.style.background = bucket.color + '22';
-
-  const angle = (clamped / 100) * 180 - 90;
-  document.getElementById('fgNeedle').style.transform = `rotate(${angle}deg)`;
-
-  const filled = (clamped / 100) * FG_ARC_LENGTH;
-  const arcFg = document.querySelector('.fg-arc-fg');
-  if (arcFg) arcFg.style.strokeDasharray = `${filled} ${FG_ARC_LENGTH}`;
-}
-
-function computeMoodFromBinanceTickers(tickers) {
-  const WEIGHTS = { BTCUSDT: 3, ETHUSDT: 2, BNBUSDT: 1 };
-  let weightedSum = 0, totalWeight = 0;
-
-  tickers.forEach(t => {
-    const w = WEIGHTS[t.symbol];
-    if (!w) return;
-    const pct = parseFloat(t.priceChangePercent);
-    if (isNaN(pct)) return;
-    weightedSum += pct * w;
-    totalWeight += w;
-  });
-
-  if (!totalWeight) return null;
-  const avgChange = weightedSum / totalWeight;
-  return Math.max(0, Math.min(100, 50 + avgChange * 6));
-}
-
-let fgPollTimer = null;
-
-async function fetchFearGreedFromBinance() {
-  try {
-    const symbols = encodeURIComponent(JSON.stringify(['BTCUSDT', 'ETHUSDT', 'BNBUSDT']));
-    const r = await fetch(`${BINANCE_24HR_URL}?symbols=${symbols}`);
-    if (!r.ok) throw new Error(`Binance responded ${r.status}`);
-    const tickers = await r.json();
-
-    const score = computeMoodFromBinanceTickers(Array.isArray(tickers) ? tickers : []);
-    if (score === null) throw new Error('No usable ticker data');
-
-    renderFearGreedGauge(score);
-    const note = document.getElementById('fgLiveNote');
-    if (note) note.textContent = 'Live · sourced directly from Binance';
-  } catch (e) {
-    console.error('fetchFearGreedFromBinance error:', e);
-    const note = document.getElementById('fgLiveNote');
-    if (note) note.textContent = "Couldn't reach Binance. Retrying…";
-  }
-}
-
-function startFearGreedPolling() {
-  fetchFearGreedFromBinance();
-  clearInterval(fgPollTimer);
-  fgPollTimer = setInterval(fetchFearGreedFromBinance, FG_POLL_MS);
-}
-
-let userVotedSentiment = null;
-
-function castSentimentVote(vote) {
-  userVotedSentiment = vote;
-
-  const card = document.getElementById('fgWidgetCard');
-  card.classList.remove('fg-pulse-bullish', 'fg-pulse-bearish', 'fg-selected-bullish', 'fg-selected-bearish');
-  void card.offsetWidth;
-  card.classList.add(vote === 'bullish' ? 'fg-pulse-bullish' : 'fg-pulse-bearish');
-  card.classList.add(vote === 'bullish' ? 'fg-selected-bullish' : 'fg-selected-bearish');
-
-  const voteRow = document.getElementById('fgVoteRow');
-  if (voteRow) voteRow.style.display = 'none';
-}
-
-/* ═══════════════════════════════════════════════════════
-   PHASE 11 Part 1 — REAL-TIME SOCIAL SOCKET
-   ═══════════════════════════════════════════════════════
-   Connects to /ws/social (see Social_Platform/services/websocketService.js).
-   The handshake uses a short-lived token from GET /api/ws-token (browsers
-   can't set headers on a WS upgrade), which also hands back `username` so
-   this page knows "who am I" for labelling/self-checks below.
-   ═══════════════════════════════════════════════════════ */
-let socialSocket = null;
-let socialReconnectTimer = null;
-let myUsername = null;
-
-async function connectSocialSocket() {
-  try {
-    const r = await fetch('/api/ws-token');
-    const d = await r.json();
-    if (!d.success) return;
-
-    myUsername = d.data.username;
-
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const url = `${proto}://${location.host}/ws/social?token=${encodeURIComponent(d.data.token)}`;
-    socialSocket = new WebSocket(url);
-
-    socialSocket.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        handleSocialEvent(msg.event, msg.data);
-      } catch (e) { /* ignore malformed frame */ }
-    };
-
-    socialSocket.onclose = () => {
-      clearTimeout(socialReconnectTimer);
-      socialReconnectTimer = setTimeout(connectSocialSocket, 4000);
-    };
-
-    socialSocket.onerror = () => { /* onclose handles reconnect */ };
-
-  } catch (e) {
-    clearTimeout(socialReconnectTimer);
-    socialReconnectTimer = setTimeout(connectSocialSocket, 4000);
-  }
-}
-
-function handleSocialEvent(event, data) {
-  switch (event) {
-    case 'post_liked':     return onLivePostLiked(data);
-    case 'new_comment':    return onLiveNewComment(data);
-    case 'new_follower':   return onLiveNewFollower(data);
-    case 'notification':   return refreshNotifBadge();
-    default: break;
-  }
-}
-
-function onLivePostLiked(data) {
-  const { postId, actorUsername, liked, likesCount } = data;
-
-  ALL_TABS.forEach(tab => {
-    const p = tabState[tab].posts.find(p => String(p._id) === String(postId));
-    if (p) p.likesCount = likesCount;
-  });
-
-  const countEl = document.querySelector(`.like-btn[data-post-id="${cssEscape(postId)}"] .like-count`);
-  if (countEl) countEl.textContent = formatCount(likesCount);
-
-  if (liked) showSocialToast(`${actorUsername} liked your post`, postId);
-}
-
-// PHASE 11 Part 2 — comments now live on post.html, so here we just bump
-// the badge number on the feed card; no inline panel to reopen anymore.
-function onLiveNewComment(data) {
-  const { postId, actorUsername, commentsCount } = data;
-
-  ALL_TABS.forEach(tab => {
-    const p = tabState[tab].posts.find(p => String(p._id) === String(postId));
-    if (p) p.commentsCount = commentsCount;
-  });
-
-  const badge = document.querySelector(`.comment-btn[data-post-id="${cssEscape(postId)}"] .comment-count`);
-  if (badge) badge.textContent = formatCount(commentsCount);
-
-  showSocialToast(`${actorUsername} commented on your post`, postId);
-}
-
-function onLiveNewFollower(data) {
-  const { actorUsername } = data;
-  showSocialToast(`${actorUsername} started following you`);
-}
-
-/* ── Notification bell badge ── */
-async function refreshNotifBadge() {
-  try {
-    const r = await fetch('/api/notifications/unread-count');
-    const d = await r.json();
-    if (!d.success) return;
-    const badge = document.getElementById('notifBadge');
-    if (!badge) return;
-    if (d.data.count > 0) {
-      badge.textContent = d.data.count > 99 ? '99+' : d.data.count;
-      badge.style.display = 'flex';
-    } else {
-      badge.style.display = 'none';
-    }
-  } catch (e) { /* silent */ }
-}
-
-/* ── Toast stack ── */
-function showSocialToast(message, postId) {
-  const stack = document.getElementById('socialToastStack');
-  if (!stack) return;
-
-  const el = document.createElement('div');
-  el.className = 'social-toast';
-  el.innerHTML = `<span class="dot"></span><span>${escapeHtml(message)}</span>`;
-
-  if (postId) {
-    el.addEventListener('click', () => {
-      const card = document.querySelector(`.post-card[data-post-id="${cssEscape(postId)}"]`);
-      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-  }
-
-  stack.appendChild(el);
-
-  setTimeout(() => {
-    el.classList.add('fading');
-    setTimeout(() => el.remove(), 220);
-  }, 4500);
-
-  // Cap the stack so a burst of events doesn't fill the screen.
-  while (stack.children.length > 4) stack.removeChild(stack.firstChild);
-}
-
-/* ═══════════════════════════════════════════════════════
-   INIT
-   ═══════════════════════════════════════════════════════ */
-document.addEventListener('DOMContentLoaded', () => {
-  fetchFeed('discover');
-  newPostsPollTimer = setInterval(pollNewPostsCount, NEW_POSTS_POLL_MS);
-
-  connectMarketSocket();
-  loadTopCreatorsWidget();
-  connectSocialSocket(); // PHASE 11 Part 1
-
-  renderFearGreedGauge(50);
-  startFearGreedPolling();
-
-  refreshNotifBadge();
-  setInterval(refreshNotifBadge, 30000);
+document.addEventListener('DOMContentLoaded',()=>{
+ marks();setTimeout(marks,150);
+ fetchFeed('discover');setInterval(pollNew,20000);
+ connectMarket();loadCreators();connectSocial();paintFG(50);loadFG();setInterval(loadFG,30000);
+ notifBadge();setInterval(notifBadge,30000);
 });
 </script>
 </body>

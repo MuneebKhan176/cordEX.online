@@ -4,7 +4,7 @@ const path = require('path');
 // time) so load order between modules never matters.
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
-const { searchKnowledgeBase } = require('./knowledgeBase');
+const { searchKnowledgeBaseDetailed } = require('./knowledgeBase');
 
 const GENERIC_ERROR = 'Unable to retrieve trading data.';
 
@@ -24,15 +24,59 @@ const LIMIT_PROP = {
   limit: { type: 'INTEGER', description: 'Max rows to return, 1-50. Defaults to 20.' },
 };
 
+/* ═══════════════════════════════════════════════════════════════════════
+   KNOWLEDGE-BASED INFERENCE (forward chaining lives in Python)
+   Facts Gemini may assert on the user's behalf. This list must stay a subset
+   of the 'observable' facts in ai_analytics/knowledge_base/facts.json — the
+   Python service is the authority and rejects anything it does not allow.
+   position_open / stop_loss_missing / take_profit_missing are deliberately
+   NOT here: they are only ever derived by the server from authenticated data.
+   ═══════════════════════════════════════════════════════════════════════ */
+const USER_STATABLE_FACTS = [
+  'transfer_failed',
+  'insufficient_available_balance',
+  'recipient_account_invalid',
+  'transfer_to_self',
+  'order_not_executed',
+  'order_has_target_price',
+  'limit_price_not_reached',
+  'insufficient_market_liquidity',
+  'order_status_unknown',
+];
+const MAX_INFERENCE_FACTS = 12;
+
 const TOOL_DECLARATIONS = [
   {
     name: 'search_knowledge_base',
     description:
-      'Search the platform knowledge base (FAQ) for how-to answers, feature explanations and trading concepts such as OCO orders, stop loss, margin, leverage.',
+      'Search the platform knowledge base (FAQ) for how-to answers, feature explanations and trading concepts such as OCO orders, stop loss, margin, leverage. Returns FAQ entries with ids; if abstained is true, no entry was relevant enough.',
     parameters: {
       type: 'OBJECT',
       properties: { query: { type: 'STRING', description: 'Short search text.' } },
       required: ['query'],
+    },
+  },
+  {
+    name: 'run_knowledge_inference',
+    description:
+      'Deterministic rule-based troubleshooting. Use for: a failed transfer, an order that has not executed, or whether open Futures positions lack a stop loss / take profit. Pass ONLY facts the user explicitly stated (never guesses): ' +
+      'transfer_failed (a user-to-user transfer was rejected), insufficient_available_balance (user says available balance was too low), recipient_account_invalid (recipient account wrong/not found), transfer_to_self (tried to send to own account), ' +
+      'order_not_executed, order_has_target_price (limit/target price set), limit_price_not_reached, insufficient_market_liquidity, order_status_unknown. ' +
+      'Set check_open_positions to true to let the SERVER read the user\'s own open Futures positions for stop-loss / take-profit facts. ' +
+      'Returns inferred_facts, applied_rules and a trace. Explain the trace; never add conclusions that are not in inferred_facts.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        facts: {
+          type: 'ARRAY',
+          description: 'Fact identifiers the user explicitly stated.',
+          items: { type: 'STRING', enum: USER_STATABLE_FACTS },
+        },
+        check_open_positions: {
+          type: 'BOOLEAN',
+          description: "True to check the user's own open Futures positions for missing stop loss / take profit.",
+        },
+      },
     },
   },
   {
@@ -223,6 +267,101 @@ async function checkAnalyticsConnection() {
   return false;
 }
 
+// Node -> Python inference. The request carries ONLY whitelisted fact ids and
+// their origin. No user_id, no SQL, no rule code: the engine needs no private data.
+async function callInference(facts) {
+  const baseUrl = analyticsBaseUrl();
+  const secret = process.env.AI_INTERNAL_SERVICE_SECRET;
+  if (!baseUrl || !secret) {
+    console.error('[AI_tools] AI_ANALYTICS_SERVICE_URL / AI_INTERNAL_SERVICE_SECRET missing or invalid in routes/.env');
+    return fail();
+  }
+
+  const started = Date.now();
+  let resp;
+  try {
+    resp = await fetch(`${baseUrl}/v1/reasoning/infer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Internal-Secret': secret },
+      body: JSON.stringify({ facts }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (err) {
+    console.error(`[AI_tools] ✗ inference endpoint unreachable at ${baseUrl} (${err.cause?.code || err.message}). ${START_HINT}`);
+    return fail();
+  }
+
+  if (resp.status === 401) {
+    console.error('[AI_tools] ✗ inference endpoint rejected the secret (AI_INTERNAL_SERVICE_SECRET differs between Node and Python).');
+    return fail();
+  }
+  if (resp.status === 422) {
+    console.error('[AI_tools] ✗ inference endpoint rejected the facts as invalid.');
+    return fail('The supplied facts were not valid for inference.');
+  }
+  if (!resp.ok) {
+    console.error(`[AI_tools] ✗ inference endpoint returned HTTP ${resp.status}`);
+    return fail();
+  }
+
+  const json = await resp.json();
+  if (json && json.success) {
+    const { success: _ok, ...data } = json;
+    console.log(`[AI_tools] ✓ tool=run_knowledge_inference rules=[${(data.applied_rules || []).join(',') || '-'}] (${Date.now() - started} ms)`);
+    return { success: true, data };
+  }
+  console.error('[AI_tools] ✗ inference endpoint reported a failure — see the PYTHON console.');
+  return fail();
+}
+
+async function runKnowledgeInference(rawArgs, ctx) {
+  const raw = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
+  const stated = Array.isArray(raw.facts) ? raw.facts : [];
+  if (stated.length > MAX_INFERENCE_FACTS) return fail('Too many facts supplied.');
+
+  // fact id -> origin. Gemini's args are untrusted: whitelist every id.
+  const facts = new Map();
+  for (const item of stated) {
+    const id = typeof item === 'string' ? item.trim() : '';
+    if (!USER_STATABLE_FACTS.includes(id)) return fail('Unsupported fact identifier.');
+    facts.set(id, 'user_statement');
+  }
+
+  const data_notes = [];
+  let positionsWithoutStopLoss;
+  let positionsWithoutTakeProfit;
+
+  // Position facts come ONLY from authenticated application data, read with the
+  // JWT-derived ctx.userId, never from Gemini or the user's wording.
+  if (raw.check_open_positions === true) {
+    const res = await getCurrentFuturesPositions({}, ctx);
+    if (!res.success) return res;
+    const positions = res.data.positions || [];
+    if (positions.length === 0) {
+      data_notes.push('The user has no open Futures positions, so no position facts were added.');
+    } else {
+      facts.set('position_open', 'application_data');
+      const unset = (v) => v === null || v === undefined; // explicit null = not set
+      const noSl = positions.filter((p) => unset(p.stop_loss));
+      const noTp = positions.filter((p) => unset(p.take_profit));
+      if (noSl.length) facts.set('stop_loss_missing', 'application_data');
+      if (noTp.length) facts.set('take_profit_missing', 'application_data');
+      positionsWithoutStopLoss = noSl.map((p) => `${p.symbol} ${p.position_side}`);
+      positionsWithoutTakeProfit = noTp.map((p) => `${p.symbol} ${p.position_side}`);
+    }
+  }
+
+  if (facts.size === 0) return fail('No usable facts were provided.');
+
+  const result = await callInference([...facts].map(([id, origin]) => ({ id, origin })));
+  if (!result.success) return result;
+
+  if (positionsWithoutStopLoss) result.data.positions_without_stop_loss = positionsWithoutStopLoss;
+  if (positionsWithoutTakeProfit) result.data.positions_without_take_profit = positionsWithoutTakeProfit;
+  if (data_notes.length) result.data.data_notes = data_notes;
+  return result;
+}
+
 function pythonTool(name, allowedArgs) {
   return async (rawArgs, ctx) => {
     const args = sanitizeArgs(allowedArgs, rawArgs);
@@ -325,6 +464,7 @@ const PRIVATE_HANDLERS = {
   get_spot_performance: pythonTool('get_spot_performance', ['days', 'symbol']),
   get_current_futures_positions: getCurrentFuturesPositions,
   get_current_futures_wallet: getCurrentFuturesWallet,
+  run_knowledge_inference: runKnowledgeInference,
 };
 
 /**
@@ -335,9 +475,20 @@ async function executeTool(name, rawArgs, ctx) {
   try {
     if (name === 'search_knowledge_base') {
       const query = rawArgs && typeof rawArgs.query === 'string' ? rawArgs.query.slice(0, 300) : '';
-      const results = searchKnowledgeBase(query);
-      console.log(`[AI_tools] ✓ tool=search_knowledge_base matched ${results.length} FAQ entr${results.length === 1 ? 'y' : 'ies'}`);
-      return { success: true, data: { results } };
+      const found = searchKnowledgeBaseDetailed(query);
+      const results = found.results.map(({ id, category, question, answer }) => ({ id, category, question, answer }));
+      console.log(`[AI_tools] ✓ tool=search_knowledge_base matched ${results.length} FAQ entr${results.length === 1 ? 'y' : 'ies'} (top score ${found.top_score}, threshold ${found.threshold})`);
+      if (found.abstained) {
+        return {
+          success: true,
+          data: {
+            results: [],
+            abstained: true,
+            message: 'No knowledge-base entry was relevant enough. Say you have no documented answer; do not guess.',
+          },
+        };
+      }
+      return { success: true, data: { results, abstained: false } };
     }
 
     const handler = Object.prototype.hasOwnProperty.call(PRIVATE_HANDLERS, name)

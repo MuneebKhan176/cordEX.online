@@ -1,415 +1,125 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>cordEX — Create Account</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-  <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    :root {
-      --bg: #05070d;
-      --bg-glow-1: #1d4ed8;
-      --bg-glow-2: #38bdf8;
-      --card: #0d1220;
-      --primary: #3b82f6;
-      --primary-2: #60a5fa;
-      --primary-hover: #2563eb;
-      --text-main: #f5f7fb;
-      --text-muted: #8b93a7;
-      --border: #1f2536;
-      --input-bg: #10162a;
-      --input-focus-border: #3b82f6;
-      --error: #ef4444;
-      --radius: 10px;
-      --shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
-    }
-
-    body {
-      font-family: 'Inter', sans-serif;
-      background:
-        radial-gradient(circle at 15% 0%, rgba(59, 130, 246, 0.16), transparent 45%),
-        radial-gradient(circle at 85% 100%, rgba(56, 189, 248, 0.12), transparent 45%),
-        var(--bg);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 16px;
-      color: var(--text-main);
-    }
-
-    /* Logo / Brand */
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      margin-bottom: 28px;
-    }
-
-    .brand-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, var(--primary-2), var(--primary));
-      box-shadow: 0 0 10px rgba(59, 130, 246, 0.8);
-    }
-
-    .brand-name {
-      font-size: 1.3rem;
-      font-weight: 800;
-      letter-spacing: -0.3px;
-      color: var(--text-main);
-    }
-
-    /* Card */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      box-shadow: var(--shadow);
-      padding: 40px 36px;
-      width: 100%;
-      max-width: 440px;
-    }
-
-    .card-header {
-      margin-bottom: 28px;
-      text-align: center;
-    }
-
-    .card-header h1 {
-      font-size: 1.65rem;
-      font-weight: 700;
-      letter-spacing: -0.5px;
-      color: var(--text-main);
-    }
-
-    .card-header p {
-      margin-top: 6px;
-      font-size: 0.875rem;
-      color: var(--text-muted);
-      line-height: 1.5;
-    }
-
-    /* Form */
-    .form-group {
-      margin-bottom: 18px;
-    }
-
-    label {
-      display: block;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: var(--text-main);
-      margin-bottom: 6px;
-    }
-
-    .input-wrapper {
-      position: relative;
-    }
-
-    input[type="text"],
-    input[type="email"],
-    input[type="password"] {
-      width: 100%;
-      padding: 11px 14px;
-      padding-right: 40px;
-      font-size: 0.9rem;
-      font-family: inherit;
-      color: var(--text-main);
-      background: var(--input-bg);
-      border: 1.5px solid var(--border);
-      border-radius: var(--radius);
-      outline: none;
-      appearance: none;
-      -webkit-appearance: none;
-    }
-
-    input::placeholder {
-      color: #566079;
-    }
-
-    input:focus {
-      border-color: var(--input-focus-border);
-      background: #121a30;
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
-    }
-
-    /* Toggle password icon */
-    .toggle-pw {
-      position: absolute;
-      right: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 0;
-      display: flex;
-      align-items: center;
-      color: var(--text-muted);
-    }
-
-    .toggle-pw:hover {
-      color: var(--text-main);
-    }
-
-    .toggle-pw svg {
-      width: 18px;
-      height: 18px;
-    }
-
-    /* Register button */
-    .btn-primary {
-      width: 100%;
-      padding: 12px;
-      background: linear-gradient(135deg, var(--primary-2), var(--primary) 60%, var(--primary-hover));
-      color: #fff;
-      font-size: 0.9375rem;
-      font-weight: 600;
-      font-family: inherit;
-      border: none;
-      border-radius: var(--radius);
-      cursor: pointer;
-      margin-top: 6px;
-      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
-    }
-
-    .btn-primary:hover {
-      filter: brightness(1.08);
-    }
-
-    .btn-primary:active {
-      transform: scale(0.99);
-    }
-
-    /* Divider */
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 22px 0;
-      color: var(--text-muted);
-      font-size: 0.8125rem;
-    }
-
-    .divider::before,
-    .divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-
-    /* Social buttons */
-    .social-buttons {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .btn-social {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 14px;
-      border: 1.5px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--input-bg);
-      font-size: 0.875rem;
-      font-weight: 500;
-      font-family: inherit;
-      color: var(--text-main);
-      cursor: pointer;
-    }
-
-    .btn-social:hover {
-      background: #161d33;
-      border-color: #2c3450;
-    }
-
-    .btn-social svg {
-      width: 18px;
-      height: 18px;
-      flex-shrink: 0;
-    }
-
-    /* Footer */
-    .card-footer {
-      text-align: center;
-      margin-top: 24px;
-      font-size: 0.8125rem;
-      color: var(--text-muted);
-    }
-
-    .card-footer a {
-      color: var(--primary-2);
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    .card-footer a:hover {
-      text-decoration: underline;
-    }
-
-    /* Responsive */
-    @media (max-width: 480px) {
-      .card {
-        padding: 30px 20px;
-      }
-
-      .card-header h1 {
-        font-size: 1.4rem;
-      }
-
-      .social-buttons {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Brand -->
-  <div class="brand">
-    <span class="brand-dot"></span>
-    <span class="brand-name">cordEX</span>
-  </div>
-
-  <!-- Card -->
-  <div class="card">
-    <div class="card-header">
-      <h1>Create an Account</h1>
-      <p>Join now to streamline your experience from day one.</p>
-    </div>
-
-    <form action="/register" method="POST" novalidate>
-
-      <div class="form-group">
-        <label for="name">Name</label>
-        <div class="input-wrapper">
-          <input type="text" id="name" name="name" placeholder="Enter your name" autocomplete="name" required />
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="email">Email</label>
-        <div class="input-wrapper">
-          <input type="email" id="email" name="email" placeholder="Enter your email" autocomplete="email" required />
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="password">Password</label>
-        <div class="input-wrapper">
-          <input type="password" id="password" name="password" placeholder="Create a password" autocomplete="new-password" required />
-          <button type="button" class="toggle-pw" onclick="togglePassword('password', this)" aria-label="Toggle password visibility">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="confirm-password">Confirm Password</label>
-        <div class="input-wrapper">
-          <input type="password" id="confirm-password" name="confirmPassword" placeholder="Repeat your password" autocomplete="new-password" required />
-          <button type="button" class="toggle-pw" onclick="togglePassword('confirm-password', this)" aria-label="Toggle confirm password visibility">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <button type="submit" class="btn-primary">Register</button>
-    </form>
-
-    <div class="divider">Or sign up with</div>
-
-    <div class="social-buttons">
-      <button type="button" class="btn-social">
-        <!-- Google -->
-        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-          <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-          <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-          <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-          <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-        </svg>
-        Google
-      </button>
-
-      <button type="button" class="btn-social">
-        <!-- Apple -->
-        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" style="color:#f5f7fb;">
-          <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.7 9.05 7.4c1.39.07 2.36.74 3.17.8 1.21-.24 2.37-.93 3.67-.84 1.55.12 2.72.77 3.46 1.95-3.17 1.84-2.42 5.9.68 7.08-.56 1.37-1.27 2.72-2.98 3.89zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
-        </svg>
-        Apple
-      </button>
-    </div>
-
-    <div class="card-footer">
-      Already have an account? <a href="/login">Sign in</a>
-    </div>
-  </div>
-
-  <script>
-    function togglePassword(inputId, btn) {
-      const input = document.getElementById(inputId);
-      const isHidden = input.type === 'password';
-      input.type = isHidden ? 'text' : 'password';
-      btn.innerHTML = isHidden
-        ? `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="18" height="18">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88L6.59 6.59m7.532 7.532l3.29 3.29M3 3l18 18" />
-           </svg>`
-        : `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" width="18" height="18">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-           </svg>`;
-    }
-  </script>
-
-
-   <script>
-      document.querySelector("form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-
-      const formData = new FormData(e.target);
-
-      const email = formData.get("email");
-
-      const body = new URLSearchParams(formData);
-
-      const res = await fetch("/register", {
-        method: "POST",
-        body
-      });
-
-      const data = await res.json();
-
-      if (data.success) {
-        alert("✅ " + data.message);
-        e.target.reset();
-        window.location.href = "/verify-email?email=" + encodeURIComponent(email);
-      }
-      
-      else {
-        alert("❌ " + data.message);
-     }
-   });
-   
+<html lang="en"><head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#040505"/>
+<title>cordEX — Create account</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#040505;--b:#283030;--t2:#9ba5a2;--t3:#636e6b;--g:#19d98b;--red:#ff4d5e;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ease:cubic-bezier(.22,1,.36,1)}
+html,body{min-height:100%}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:#fff;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+:focus-visible{outline:2px solid var(--g);outline-offset:4px}
+.top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:26px clamp(24px,5vw,56px);z-index:10;animation:fade .8s .1s both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.logo{font-size:1.25rem;font-weight:500;letter-spacing:-.4px;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:9px}
+.logo b{font-weight:800;color:var(--g)}.logo svg{width:26px;height:26px;transition:transform .6s var(--ease)}.logo:hover svg{transform:rotate(180deg)}
+.nav{color:var(--t2);font-size:.92rem;font-weight:600;text-decoration:none;position:relative;padding:4px 0;transition:color .2s}
+.nav::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--g);transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease)}
+.nav:hover{color:#fff}.nav:hover::after{transform:scaleX(1)}
+main{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:100px clamp(24px,9vw,140px) 60px;max-width:760px}
+h1{font-size:clamp(2.8rem,8vw,5.6rem);font-weight:800;letter-spacing:-.055em;line-height:1;margin-bottom:clamp(24px,4vh,40px)}
+h1 .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em}
+h1 .w>span{display:inline-block;transform:translateY(110%);animation:rise .9s var(--ease) forwards}
+@keyframes rise{to{transform:none}}
+.mail{font:500 .86rem var(--mono);color:var(--t3);margin:-20px 0 36px;animation:up .7s .5s var(--ease) both}
+form>*{animation:up .7s var(--ease) both}
+form>*:nth-child(1){animation-delay:.35s}form>*:nth-child(2){animation-delay:.44s}form>*:nth-child(3){animation-delay:.53s}form>*:nth-child(4){animation-delay:.62s}form>*:nth-child(5){animation-delay:.71s}form>*:nth-child(6){animation-delay:.8s}
+@keyframes up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+/* fields: floating label, sweeping line, tick that draws itself */
+.row{position:relative;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--c,var(--b));max-width:460px;transition:border-color .3s,transform .4s var(--ease)}
+.row:focus-within{transform:translateX(6px)}
+.row::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--g);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--ease)}
+.row:focus-within::after{transform:scaleX(1)}
+.row.bad{--c:var(--red)}.row.bad::after{background:var(--red);transform:scaleX(1)}
+.row input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:500 1.3rem/1.2 inherit;padding:30px 0 12px;letter-spacing:-.01em}
+.row label{position:absolute;left:0;top:30px;font:500 1.3rem/1.2 inherit;color:var(--t3);transform-origin:left top;pointer-events:none;transition:transform .35s var(--ease),color .3s}
+.row input:focus+label,.row input:not(:placeholder-shown)+label{transform:translateY(-26px) scale(.62)}
+.row input:focus+label{color:var(--g)}.row.bad input+label{color:var(--red)}
+.row+.row{margin-top:6px}
+.ok{width:20px;height:20px;flex:none}.ok path{stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .45s var(--ease)}
+.row.valid .ok path{stroke-dashoffset:0}
+.eye{background:none;border:0;color:var(--t3);cursor:pointer;font:600 .76rem var(--mono);padding:8px 2px;transition:color .2s}.eye:hover{color:#fff}
+.hint{font:500 .82rem var(--mono);color:var(--t3);min-height:22px;margin-top:12px}.hint.bad{color:var(--red)}.hint.ok{color:var(--g)}
+.acts{display:flex;align-items:center;gap:22px;margin-top:20px}
+/* button: fill sweep, magnetic pull, ripple, loading dots */
+.go{position:relative;overflow:hidden;isolation:isolate;display:inline-flex;align-items:center;gap:10px;padding:16px 32px;border-radius:100px;border:0;background:var(--g);color:#02150d;font:700 1rem inherit;cursor:pointer;transition:transform .3s var(--ease),box-shadow .3s}
+.go::before{content:'';position:absolute;inset:0;z-index:-1;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .5s var(--ease)}
+.go:hover:not(:disabled)::before{transform:scaleX(1)}.go:hover:not(:disabled){box-shadow:0 10px 44px rgba(25,217,139,.35)}
+.go:active:not(:disabled){transform:scale(.96)!important}
+.go .ar{transition:transform .35s var(--ease)}.go:hover .ar{transform:translateX(6px)}
+.go:disabled{cursor:wait}
+.go .dots{display:none;gap:4px}.go.load .dots{display:inline-flex}.go.load .ar{display:none}
+.dots i{width:6px;height:6px;border-radius:50%;background:#02150d;animation:bob .9s infinite}.dots i:nth-child(2){animation-delay:.12s}.dots i:nth-child(3){animation-delay:.24s}
+@keyframes bob{50%{transform:translateY(-5px);opacity:.5}}
+.rip{position:absolute;border-radius:50%;background:rgba(2,21,13,.25);transform:scale(0);animation:rp .6s linear;pointer-events:none}@keyframes rp{to{transform:scale(4);opacity:0}}
+.lnk{position:relative;background:none;border:0;color:var(--t2);font:600 .9rem inherit;cursor:pointer;padding:6px 0 8px;transition:color .2s}
+.lnk:hover:not(:disabled){color:#fff}.lnk:disabled{color:var(--t3);cursor:default}
+.lnk::after{content:'';position:absolute;left:0;right:0;bottom:2px;height:1px;background:var(--g);transform:scaleX(var(--p,0));transform-origin:left;transition:transform 1s linear}
+/* code digits */
+.codes{display:flex;gap:clamp(8px,2vw,16px)}
+.codes input{width:clamp(36px,11vw,68px);background:none;border:0;border-bottom:2px solid var(--b);outline:0;border-radius:0;text-align:center;color:#fff;font:600 clamp(2rem,7vw,3.4rem) var(--mono);padding:8px 0;caret-color:var(--g);transition:border-color .25s,transform .3s var(--ease),color .3s;animation:up .6s var(--ease) both}
+.codes input:nth-child(1){animation-delay:.4s}.codes input:nth-child(2){animation-delay:.46s}.codes input:nth-child(3){animation-delay:.52s}.codes input:nth-child(4){animation-delay:.58s}.codes input:nth-child(5){animation-delay:.64s}.codes input:nth-child(6){animation-delay:.7s}
+.codes input:focus{border-color:var(--g);transform:translateY(-4px)}.codes input.f{border-color:#3a7a62;animation:pop .3s var(--ease)}
+@keyframes pop{50%{transform:scale(1.18)}}
+.codes input.win{color:var(--g);border-color:var(--g)}
+.codes.bad input{border-color:var(--red)}.codes.lock{opacity:.35;pointer-events:none}
+.shake{animation:shk .4s}@keyframes shk{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+</style>
+</head><body>
+<header class="top"><a class="logo" href="/"><svg viewBox="0 0 24 24" fill="none"><path d="M18.5 7.2A8 8 0 1 0 18.5 16.8" stroke="#19d98b" stroke-width="2.6" stroke-linecap="round"/><path d="M12 12h8.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>cord<b>EX</b></a><a class="nav" href="/login">Login</a></header>
+<main>
+<h1>Create your account.</h1>
+<form id="f" novalidate>
+ <div class="row" id="rN"><input id="name" type="text" placeholder=" " autocomplete="name"/><label for="name">Name</label><svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#19d98b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+ <div class="row" id="rE"><input id="email" type="email" placeholder=" " autocomplete="email"/><label for="email">Email</label><svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#19d98b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+ <div class="row" id="rPw"><input id="password" type="password" placeholder=" " autocomplete="new-password"/><label for="password">Password, 8+ characters</label><button type="button" class="eye" data-for="password" onclick="eye(this)" tabindex="-1">show</button><svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#19d98b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+ <div class="row" id="rC"><input id="confirm" type="password" placeholder=" " autocomplete="new-password"/><label for="confirm">Repeat password</label><svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="#19d98b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+ <p class="hint" id="hint" role="alert"></p>
+ <div class="acts"><button class="go" id="go" type="submit"><span class="lb">Create account</span><span class="ar">→</span><span class="dots"><i></i><i></i><i></i></span></button></div>
+</form>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function eye(b){const i=$(b.dataset.for),h=i.type==='password';i.type=h?'text':'password';b.textContent=h?'hide':'show'}
+async function post(url,obj){const r=await fetch(url,{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(obj)});
+  let d={};try{d=await r.json()}catch(_){d={success:false,message:'Unexpected server response.'}}d._status=r.status;return d}
+function shake(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
+function mark(id,ok){$(id).closest('.row').classList.toggle('valid',!!ok)}
+function btn(b,label,load){b.querySelector('.lb').textContent=label;b.classList.toggle('load',!!load);b.disabled=!!load}
+document.querySelectorAll('h1').forEach(h=>{h.innerHTML=h.textContent.split(' ').map((w,i)=>'<span class="w"><span style="animation-delay:'+(i*90)+'ms">'+w+'</span></span>').join(' ')});
+document.querySelectorAll('.go').forEach(b=>{
+  if(matchMedia('(pointer:fine)').matches){
+    b.addEventListener('pointermove',e=>{if(b.disabled)return;const r=b.getBoundingClientRect();b.style.transform='translate('+((e.clientX-r.left-r.width/2)*.18)+'px,'+((e.clientY-r.top-r.height/2)*.32)+'px)'});
+    b.addEventListener('pointerleave',()=>b.style.transform='')}
+  b.addEventListener('pointerdown',e=>{const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height),d=document.createElement('span');d.className='rip';
+    d.style.cssText='width:'+s+'px;height:'+s+'px;left:'+(e.clientX-r.left-s/2)+'px;top:'+(e.clientY-r.top-s/2)+'px';b.appendChild(d);setTimeout(()=>d.remove(),600)})});
 </script>
-
-</body>
-</html>
+<script>
+const hint=$('hint'),go=$('go'),okE=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);let busy=false;
+function score(p){let n=0;if(p.length>=8)n++;if(/[A-Z]/.test(p)&&/[a-z]/.test(p))n++;if(/\d/.test(p))n++;if(/[^A-Za-z0-9]/.test(p))n++;return n}
+function sync(){const n=$('name').value.trim(),e=$('email').value.trim(),p=$('password').value,c=$('confirm').value;
+  mark('name',n.length>=2);mark('email',okE(e));mark('password',p.length>=8);mark('confirm',c&&c===p)}
+function clr(i){i.closest('.row').classList.remove('bad');hint.textContent='';hint.className='hint'}
+['name','email','password','confirm'].forEach(id=>$(id).addEventListener('input',e=>{sync();clr(e.target)}));
+$('password').addEventListener('input',e=>{const v=e.target.value,n=score(v);$('rPw').style.setProperty('--c',v?['#ff4d5e','#ff4d5e','#f5b942','#19d98b','#19d98b'][n]:'')});
+function err(m,rid){hint.textContent=m;hint.className='hint bad';if(rid){$(rid).classList.add('bad');shake($(rid));$(rid).querySelector('input').focus()}}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy)return;
+  const name=$('name').value.trim(),email=$('email').value.trim(),p=$('password').value,c=$('confirm').value;
+  if(name.length<2)return err('Enter at least 2 characters.','rN');
+  if(!okE(email))return err('That email does not look right.','rE');
+  if(p.length<8)return err('Password needs at least 8 characters.','rPw');
+  if(p!==c)return err('Passwords do not match.','rC');
+  busy=true;btn(go,'Creating',true);
+  try{
+    const d=await post('/register',{name,email,password:p,confirmPassword:c});
+    if(d.success){sessionStorage.setItem('cordex_code_sent_'+email,Date.now());go.classList.remove('load');go.querySelector('.lb').textContent='Done ✓';location.href='/verify-email?email='+encodeURIComponent(email);return}
+    if(d._status===429){const ra=(d.data&&d.data.retryAfter)||60;sessionStorage.setItem('cordex_code_sent_'+email,Date.now()-(60-ra)*1000);location.href='/verify-email?email='+encodeURIComponent(email);return}
+    err(d.message||'Could not create the account.',/exist|already|registered/i.test(d.message||'')?'rE':null);
+  }catch(_){err('No connection. Try again.',null)}
+  busy=false;btn(go,'Create account',false);
+});
+$('name').focus();
+</script>
+</body></html>

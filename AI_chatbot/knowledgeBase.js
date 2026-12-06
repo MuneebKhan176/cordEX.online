@@ -3,6 +3,13 @@ const path = require('path');
 
 const FAQ_PATH = path.join(__dirname, 'faq.json');
 
+// Retrieval is a Baseline-A keyword scorer. A query whose best score is below
+// MIN_SCORE is treated as "no relevant entry" (abstention) instead of handing
+// weak matches to Gemini as if they were relevant.
+const MIN_SCORE = Number(process.env.KB_MIN_SCORE) > 0 ? Number(process.env.KB_MIN_SCORE) : 2;
+const KEYWORD_SCORE = 2;
+const QUESTION_SCORE = 3;
+
 let faqData = [];
 try {
   faqData = JSON.parse(fs.readFileSync(FAQ_PATH, 'utf-8'));
@@ -33,27 +40,51 @@ const index = faqData.map((entry) => ({
 }));
 
 /**
- * Retrieval seam for the knowledge base. Today: whole-word keyword scoring
- * over faq.json. Later you can swap the body for embeddings/vector search
- * without touching the chatbot, Gemini service, or tool declarations.
+ * Score every FAQ entry for a query. Returns all entries with score > 0,
+ * best first. Ties are broken by id so rankings are deterministic.
  */
-function searchKnowledgeBase(query, limit = 4) {
+function scoreAll(query) {
   const q = padded(query);
   if (!q) return [];
-
   return index
     .map(({ entry, keywords, question }) => {
       let score = 0;
       keywords.forEach((kw) => {
-        if (q.includes(kw)) score += 2;
+        if (q.includes(kw)) score += KEYWORD_SCORE;
       });
-      if (question && q.includes(question)) score += 3;
+      if (question && q.includes(question)) score += QUESTION_SCORE;
       return { entry, score };
     })
     .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((s) => ({ question: s.entry.question, answer: s.entry.answer }));
+    .sort((a, b) => b.score - a.score || String(a.entry.id).localeCompare(String(b.entry.id)));
 }
 
-module.exports = { searchKnowledgeBase };
+/**
+ * Retrieval with source metadata and abstention.
+ * @returns {{results: Array<{id, category, question, answer, score}>,
+ *            abstained: boolean, top_score: number, threshold: number}}
+ */
+function searchKnowledgeBaseDetailed(query, { limit = 4, minScore = MIN_SCORE } = {}) {
+  const scored = scoreAll(query);
+  const topScore = scored.length ? scored[0].score : 0;
+  const kept = scored.filter((s) => s.score >= minScore).slice(0, limit);
+  return {
+    results: kept.map((s) => ({
+      id: s.entry.id,
+      category: s.entry.category,
+      question: s.entry.question,
+      answer: s.entry.answer,
+      score: s.score,
+    })),
+    abstained: kept.length === 0,
+    top_score: topScore,
+    threshold: minScore,
+  };
+}
+
+/** Backward-compatible wrapper: just the ranked results (empty on abstention). */
+function searchKnowledgeBase(query, limit = 4) {
+  return searchKnowledgeBaseDetailed(query, { limit }).results;
+}
+
+module.exports = { searchKnowledgeBase, searchKnowledgeBaseDetailed, MIN_SCORE };

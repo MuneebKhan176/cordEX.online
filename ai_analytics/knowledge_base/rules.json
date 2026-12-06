@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "R1",
+      "premises": ["transfer_failed", "insufficient_available_balance"],
+      "conclusion": "likely_insufficient_funds",
+      "explanation": "The transfer failed and the available balance was too low, so insufficient available funds is the likely cause.",
+      "provenance": {"basis": "code", "reference": "routes/bankingAuth.js rejects a transfer with 'Insufficient balance' when balance < amount"},
+      "faq_refs": ["faq-008", "faq-006"]
+    },
+    {
+      "id": "R2",
+      "premises": ["transfer_failed", "recipient_account_invalid"],
+      "conclusion": "verify_recipient_account",
+      "explanation": "The transfer failed and the recipient account is invalid or not found, so the recipient account number should be verified.",
+      "provenance": {"basis": "code", "reference": "routes/bankingAuth.js rejects a transfer with 'Account not found' when either account is missing"},
+      "faq_refs": ["faq-008", "faq-009"]
+    },
+    {
+      "id": "R3",
+      "premises": ["transfer_failed", "transfer_to_self"],
+      "conclusion": "self_transfer_not_supported",
+      "explanation": "The transfer failed and it targeted the user's own account; transfers to the same account are rejected.",
+      "provenance": {"basis": "code", "reference": "routes/bankingAuth.js rejects a transfer with 'Cannot transfer to same account'"},
+      "faq_refs": ["faq-008"]
+    },
+    {
+      "id": "R4",
+      "premises": ["position_open", "stop_loss_missing"],
+      "conclusion": "stop_loss_not_configured",
+      "explanation": "The user has an open Futures position whose stop loss is reported as not set (null).",
+      "provenance": {"basis": "code", "reference": "AI_chatbot/aiTools.js: stop_loss of null means none is set on the position record"},
+      "faq_refs": ["faq-028"]
+    },
+    {
+      "id": "R5",
+      "premises": ["position_open", "take_profit_missing"],
+      "conclusion": "take_profit_not_configured",
+      "explanation": "The user has an open Futures position whose take profit is reported as not set (null).",
+      "provenance": {"basis": "code", "reference": "AI_chatbot/aiTools.js: take_profit of null means none is set on the position record"},
+      "faq_refs": ["faq-028"]
+    },
+    {
+      "id": "R6",
+      "premises": ["stop_loss_not_configured", "take_profit_not_configured"],
+      "conclusion": "no_exit_orders_configured",
+      "explanation": "Both stop loss and take profit are unset, so the position has no automatic exit levels.",
+      "provenance": {"basis": "derived", "reference": "Chain of R4 and R5"},
+      "faq_refs": ["faq-028"]
+    },
+    {
+      "id": "R7",
+      "premises": ["likely_insufficient_funds"],
+      "conclusion": "check_available_balance",
+      "explanation": "Because insufficient funds is the likely cause, the available balance (not just the total) should be checked before retrying.",
+      "provenance": {"basis": "faq", "reference": "FAQ: 'Check the recipient account number and your available balance.'"},
+      "faq_refs": ["faq-008", "faq-005", "faq-006"]
+    },
+    {
+      "id": "R8",
+      "premises": ["order_not_executed", "order_has_target_price", "limit_price_not_reached"],
+      "conclusion": "order_waiting_for_price",
+      "explanation": "The order has a target price that the market has not reached, so it stays open until that price is available.",
+      "provenance": {"basis": "faq", "reference": "FAQ: orders with a target price may stay open until execution conditions are met"},
+      "faq_refs": ["faq-019", "faq-015"]
+    },
+    {
+      "id": "R9",
+      "premises": ["order_not_executed", "insufficient_market_liquidity"],
+      "conclusion": "order_waiting_for_liquidity",
+      "explanation": "There is not enough compatible market liquidity, so the order may remain open.",
+      "provenance": {"basis": "faq", "reference": "FAQ: an order may remain open when there is not enough compatible market liquidity"},
+      "faq_refs": ["faq-019"]
+    },
+    {
+      "id": "R10",
+      "premises": ["order_status_unknown"],
+      "conclusion": "check_order_status_in_open_orders",
+      "explanation": "When the order status is unknown, the open orders and trade history views show whether it is open, executed or cancelled.",
+      "provenance": {"basis": "faq", "reference": "FAQ: open orders and trading history views; checking order status first"},
+      "faq_refs": ["faq-027", "faq-026", "faq-050"]
+    }
+  ]
+}
