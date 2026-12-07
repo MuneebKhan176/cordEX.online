@@ -289,8 +289,10 @@ async function processVideoAsync(uploadId, buffer, session) {
 
         const transcode = (input, output, height, progressStart) => new Promise((resolve, reject) => {
             ffmpeg(input)
+                .videoCodec('libx264')
+                .audioCodec('aac')
                 .videoFilters(`scale=-2:${height}`)
-                .outputOptions(['-preset veryfast', '-movflags +faststart', '-crf 23'])
+                .outputOptions(['-preset veryfast', '-pix_fmt yuv420p', '-movflags +faststart', '-crf 23', '-b:a 128k'])
                 .on('progress', p => {
                     const s = sessions.get(uploadId);
                     if (!s || !Number.isFinite(p.percent)) return;
