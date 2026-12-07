@@ -286,3 +286,10 @@ CREATE TABLE IF NOT EXISTS liquidations (
     CONSTRAINT fk_liquidations_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
 );
+
+-- Add the Rate limiting in the Databases
+ALTER TABLE pending_users
+  ADD COLUMN attempts      INT      NOT NULL DEFAULT 0,
+  ADD COLUMN locked_until  DATETIME NULL,
+  ADD COLUMN last_sent_at  DATETIME NULL,
+  ADD COLUMN resend_count  INT      NOT NULL DEFAULT 0;
