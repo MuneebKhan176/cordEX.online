@@ -8,6 +8,31 @@ function requiredEnv(name) {
     return value;
 }
 
+// Columns added after the first release. MySQL has no "ADD COLUMN IF NOT EXISTS",
+// so each one is checked in information_schema first. This makes re-running the
+// init job against an existing volume safe (a plain ALTER would fail with
+// "Duplicate column name" and abort the whole stack start).
+const PENDING_USERS_COLUMNS = [
+    ["attempts", "INT NOT NULL DEFAULT 0"],
+    ["locked_until", "DATETIME NULL"],
+    ["last_sent_at", "DATETIME NULL"],
+    ["resend_count", "INT NOT NULL DEFAULT 0"]
+];
+
+async function ensureColumns(connection, database, table, columns) {
+    const [rows] = await connection.query(
+        "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?",
+        [database, table]
+    );
+    const existing = new Set(rows.map(r => r.COLUMN_NAME.toLowerCase()));
+    for (const [name, definition] of columns) {
+        if (!existing.has(name.toLowerCase())) {
+            await connection.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${name}\` ${definition}`);
+            console.log(`Added missing column ${table}.${name}`);
+        }
+    }
+}
+
 async function initDatabase() {
     const database = requiredEnv("DB_NAME");
     if (!/^[A-Za-z0-9_]+$/.test(database)) {
@@ -30,6 +55,7 @@ async function initDatabase() {
         const schemaPath = path.join(__dirname, "schema.sql");
         const schemaSql = fs.readFileSync(schemaPath, "utf8");
         await connection.query(schemaSql);
+        await ensureColumns(connection, database, "pending_users", PENDING_USERS_COLUMNS);
         console.log(`MySQL schema initialized successfully in database "${database}".`);
     } finally {
         await connection.end();

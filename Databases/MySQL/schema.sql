@@ -16,7 +16,11 @@ CREATE TABLE IF NOT EXISTS pending_users (
     email VARCHAR(255) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     verification_code VARCHAR(6) NOT NULL,
-    expires_at DATETIME NOT NULL
+    expires_at DATETIME NOT NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    locked_until DATETIME NULL,
+    last_sent_at DATETIME NULL,
+    resend_count INT NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS accounts (
@@ -287,9 +291,5 @@ CREATE TABLE IF NOT EXISTS liquidations (
         REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
 );
 
--- Add the Rate limiting in the Databases
-ALTER TABLE pending_users
-  ADD COLUMN attempts      INT      NOT NULL DEFAULT 0,
-  ADD COLUMN locked_until  DATETIME NULL,
-  ADD COLUMN last_sent_at  DATETIME NULL,
-  ADD COLUMN resend_count  INT      NOT NULL DEFAULT 0;
+-- Rate-limiting columns on pending_users are part of CREATE TABLE above; databases
+-- created before that are upgraded idempotently in initDB.js (ensureColumns).
