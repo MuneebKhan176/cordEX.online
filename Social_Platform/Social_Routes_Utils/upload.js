@@ -37,7 +37,7 @@ const ffmpeg = require('fluent-ffmpeg');
 const { encode: encodeBlurHash } = require('blurhash');
 
 const verifyToken = require('../../middle/middleware');
-const { uploadPostMedia } = require('../../chat/services/uploadService');
+const { uploadPostMedia, ALLOWED_MIME } = require('../../chat/services/uploadService');
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50MB hard cap
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;  // unchanged from composer
@@ -73,11 +73,19 @@ function sendResponse(res, status, success, message, data = null) {
  * INIT — start a new chunked upload session
  * ==========================================================================*/
 router.post('/api/upload/init', verifyToken, (req, res) => {
-    const { fileName, fileSize, mimeType, kind } = req.body;
+    const { fileName, fileSize, mimeType, kind } = req.body || {};
     const username = req.user.username;
 
-    if (!fileName || !fileSize || !mimeType || !['image', 'video'].includes(kind))
+    if (
+        typeof fileName !== 'string' || !fileName.trim() || fileName.length > 180 ||
+        !Number.isSafeInteger(fileSize) || fileSize <= 0 ||
+        !['image', 'video'].includes(kind) || typeof mimeType !== 'string'
+    ) {
         return sendResponse(res, 400, false, 'Missing or invalid upload metadata');
+    }
+    if (!ALLOWED_MIME[kind].includes(mimeType)) {
+        return sendResponse(res, 415, false, `Unsupported ${kind} type: ${mimeType}`);
+    }
 
     if (kind === 'image' && fileSize > MAX_IMAGE_BYTES)
         return sendResponse(res, 400, false, 'Image exceeds the 8MB limit');
@@ -102,6 +110,7 @@ router.post('/api/upload/init', verifyToken, (req, res) => {
         status: 'uploading',
         progress: 0,
         result: null,
+        error: null,
     });
 
     if (kind === 'video') activeVideoSessionByUser.set(username, uploadId);
@@ -121,8 +130,16 @@ router.post(
         if (!session) return sendResponse(res, 404, false, 'Upload session not found or expired');
         if (session.username !== req.user.username) return sendResponse(res, 403, false, 'Not your upload session');
 
-        const index = parseInt(req.headers['x-chunk-index'], 10);
-        if (Number.isNaN(index)) return sendResponse(res, 400, false, 'Missing X-Chunk-Index header');
+        const index = Number(req.headers['x-chunk-index']);
+        if (!Number.isSafeInteger(index) || index < 0 || index >= session.totalChunks)
+            return sendResponse(res, 400, false, 'Invalid X-Chunk-Index header');
+        if (session.status !== 'uploading')
+            return sendResponse(res, 409, false, 'This upload is no longer accepting chunks');
+        if (!Buffer.isBuffer(req.body) || !req.body.length)
+            return sendResponse(res, 400, false, 'Chunk body must not be empty');
+        const expectedLength = Math.min(CHUNK_SIZE, session.fileSize - index * CHUNK_SIZE);
+        if (req.body.length !== expectedLength)
+            return sendResponse(res, 400, false, `Invalid chunk size: expected ${expectedLength} bytes`);
 
         session.chunks.set(index, req.body);
         session.progress = session.chunks.size / session.totalChunks;
@@ -149,6 +166,8 @@ router.post('/api/upload/complete/:id', verifyToken, async (req, res) => {
     const buffer = Buffer.concat(
         Array.from({ length: session.totalChunks }, (_, i) => session.chunks.get(i))
     );
+    if (buffer.length !== session.fileSize)
+        return sendResponse(res, 400, false, 'Uploaded data size does not match the declared file size');
     session.chunks.clear();
 
     if (session.kind === 'image') {
@@ -160,6 +179,7 @@ router.post('/api/upload/complete/:id', verifyToken, async (req, res) => {
             return sendResponse(res, 200, true, 'Image ready', { uploadId, status: 'ready', media });
         } catch (err) {
             session.status = 'failed';
+            session.error = String(err.message || 'Image processing failed').slice(0, 300);
             console.error('⚠️ image processing error:', err);
             return sendResponse(res, 500, false, err.message || 'Image processing failed');
         }
@@ -171,7 +191,10 @@ router.post('/api/upload/complete/:id', verifyToken, async (req, res) => {
     processVideoAsync(uploadId, buffer, session).catch(err => {
         console.error('⚠️ processVideoAsync error:', err);
         const s = sessions.get(uploadId);
-        if (s) s.status = 'failed';
+        if (s) {
+            s.status = 'failed';
+            s.error = String(err.message || 'Video processing failed').slice(0, 300);
+        }
     });
 
     return sendResponse(res, 202, true, 'Video accepted, processing started', { uploadId, status: 'processing' });
@@ -183,11 +206,13 @@ router.post('/api/upload/complete/:id', verifyToken, async (req, res) => {
 router.get('/api/upload/status/:id', verifyToken, (req, res) => {
     const session = sessions.get(req.params.id);
     if (!session) return sendResponse(res, 404, false, 'Upload session not found or expired');
+    if (session.username !== req.user.username) return sendResponse(res, 403, false, 'Not your upload session');
 
     return sendResponse(res, 200, true, 'ok', {
         status: session.status,
         progress: session.progress,
         media: session.result,
+        error: session.error || null,
     });
 });
 
@@ -249,58 +274,71 @@ async function processImage(buffer, session) {
  * VIDEO TRANSCODING — 480p + 720p, faststart for streaming playback
  * ==========================================================================*/
 async function processVideoAsync(uploadId, buffer, session) {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'post-video-'));
-    const srcPath = path.join(tmpDir, 'source.mp4');
-    fs.writeFileSync(srcPath, buffer);
-
-    const out480 = path.join(tmpDir, '480p.mp4');
-    const out720 = path.join(tmpDir, '720p.mp4');
-
-    const transcode = (input, output, height) => new Promise((resolve, reject) => {
-        ffmpeg(input)
-            .videoFilters(`scale=-2:${height}`)
-            // +faststart moves the moov atom to the front of the file so
-            // playback can begin before the whole thing downloads — this is
-            // what makes <video src=...> stream instead of "download then play"
-            .outputOptions(['-preset veryfast', '-movflags +faststart', '-crf 23'])
-            .on('progress', p => {
-                const s = sessions.get(uploadId);
-                if (s) s.progress = Math.min(0.95, (s.progress || 0) + (p.percent || 0) / 100 / 2);
-            })
-            .on('end', resolve)
-            .on('error', reject)
-            .save(output);
-    });
-
+    let tmpDir = null;
     try {
-        await transcode(srcPath, out480, 480);
-        await transcode(srcPath, out720, 720);
+        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'post-video-'));
+        const sourceExtension = ({
+            'video/mp4': '.mp4',
+            'video/webm': '.webm',
+            'video/quicktime': '.mov',
+        })[session.mimeType] || '.mp4';
+        const srcPath = path.join(tmpDir, `source${sourceExtension}`);
+        fs.writeFileSync(srcPath, buffer);
+        const out480 = path.join(tmpDir, '480p.mp4');
+        const out720 = path.join(tmpDir, '720p.mp4');
 
-        const duration = await new Promise((resolve) => {
+        const transcode = (input, output, height, progressStart) => new Promise((resolve, reject) => {
+            ffmpeg(input)
+                .videoCodec('libx264')
+                .audioCodec('aac')
+                .videoFilters(`scale=-2:${height}`)
+                .outputOptions(['-preset veryfast', '-pix_fmt yuv420p', '-movflags +faststart', '-crf 23', '-b:a 128k'])
+                .on('progress', p => {
+                    const s = sessions.get(uploadId);
+                    if (!s || !Number.isFinite(p.percent)) return;
+                    const percent = Math.max(0, Math.min(100, p.percent)) / 100;
+                    s.progress = Math.max(s.progress || 0, Math.min(0.9, progressStart + percent * 0.42));
+                })
+                .on('end', resolve)
+                .on('error', reject)
+                .save(output);
+        });
+
+        await transcode(srcPath, out480, 480, 0.02);
+        await transcode(srcPath, out720, 720, 0.46);
+        const duration = await new Promise(resolve => {
             ffmpeg.ffprobe(srcPath, (err, data) => resolve(err ? null : data.format.duration));
         });
 
-        const [raw, v480, v720] = await Promise.all([
-            uploadPostMedia({ buffer, mimetype: session.mimeType, originalName: session.fileName, username: session.username }),
-            uploadPostMedia({ buffer: fs.readFileSync(out480), mimetype: 'video/mp4', originalName: '480p.mp4', username: session.username }),
-            uploadPostMedia({ buffer: fs.readFileSync(out720), mimetype: 'video/mp4', originalName: '720p.mp4', username: session.username }),
-        ]);
-
         const s = sessions.get(uploadId);
+        if (s) s.progress = 0.92;
+
+        // Sequential R2 puts avoid retaining three encoded buffers and
+        // three concurrent request bodies in Node memory at once.
+        const raw = await uploadPostMedia({
+            buffer, mimetype: session.mimeType, originalName: session.fileName, username: session.username
+        });
+        const v480 = await uploadPostMedia({
+            buffer: fs.readFileSync(out480), mimetype: 'video/mp4', originalName: '480p.mp4', username: session.username
+        });
+        const v720 = await uploadPostMedia({
+            buffer: fs.readFileSync(out720), mimetype: 'video/mp4', originalName: '720p.mp4', username: session.username
+        });
+
         if (s) {
             s.status = 'ready';
             s.progress = 1;
+            s.error = null;
             s.result = {
-                type: 'video',
-                url: raw.url,
-                video480p: v480.url,
-                video720p: v720.url,
-                duration,
-                quality: 'ready',
+                type: 'video', url: raw.url, video480p: v480.url, video720p: v720.url,
+                duration, quality: 'ready',
             };
         }
     } finally {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
+        if (tmpDir) {
+            try { fs.rmSync(tmpDir, { recursive: true, force: true }); }
+            catch (cleanupError) { console.error('⚠️ video temp cleanup error:', cleanupError); }
+        }
         if (activeVideoSessionByUser.get(session.username) === uploadId) {
             activeVideoSessionByUser.delete(session.username);
         }

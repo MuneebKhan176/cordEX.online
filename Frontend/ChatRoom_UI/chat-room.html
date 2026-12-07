@@ -213,7 +213,7 @@ button,input,textarea{font-family:inherit;color:inherit}button{cursor:pointer}a{
    <button class="dk" id="emojiBtn" disabled title="Emoji"><svg class="ic"><use href="#i-smile"/></svg></button>
    <button class="send" id="sendBtn" disabled title="Send"><svg class="ic"><use href="#i-send"/></svg></button>
   </div>
-  <input type="file" id="fileInput" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,.pdf,.doc,.docx,.txt" style="display:none"/>
+  <input type="file" id="fileInput" multiple accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime,.mov,.pdf,.doc,.docx,.txt" style="display:none"/>
  </div>
  <div class="boot" id="loadingState"><div class="eq"><i></i><i></i><i></i></div><div>Connecting to the room…</div></div>
 </div>
@@ -371,9 +371,48 @@ $('emo').innerHTML=EMO.map(e=>`<button>${e}</button>`).join('');
 $('emo').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=$('msgInput'),s=i.selectionStart??i.value.length;i.value=i.value.slice(0,s)+b.textContent+i.value.slice(i.selectionEnd??s);i.focus();autosize();$('emo').classList.remove('open')};
 $('emojiBtn').onclick=()=>{closeMenu();$('emo').classList.toggle('open')};
 $('attachBtn').onclick=()=>{$('fileInput').value='';$('fileInput').click()};
+const CHAT_CHUNK_BYTES=512*1024;
+function chatVideoMime(file){
+ const allowed=['video/mp4','video/webm','video/quicktime'];
+ const type=(file.type||'').toLowerCase();
+ if(allowed.includes(type))return type;
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ return ({mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'})[ext]||'';
+}
+async function chatUploadJson(response){
+ let data;
+ try{data=await response.json()}catch(_){throw new Error('Unexpected server response (HTTP '+response.status+')')}
+ if(!response.ok||!data.success)throw new Error(data.message||'Upload failed (HTTP '+response.status+')');
+ return data.data;
+}
+async function uploadChatVideo(file,mimetype){
+ const init=await chatUploadJson(await fetch('/api/chat/upload/init',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({fileName:file.name,fileSize:file.size,mimetype,roomId,chunkSize:CHAT_CHUNK_BYTES})}));
+ const {uploadId,chunkSize,totalChunks}=init;
+ try{
+  for(let i=0;i<totalChunks;i++){
+   const body=await file.slice(i*chunkSize,Math.min(file.size,(i+1)*chunkSize)).arrayBuffer();
+   await chatUploadJson(await fetch('/api/chat/upload/'+encodeURIComponent(uploadId)+'/chunk/'+i,{
+    method:'PUT',headers:{'Content-Type':'application/octet-stream'},body
+   }));
+  }
+  return await chatUploadJson(await fetch('/api/chat/upload/'+encodeURIComponent(uploadId)+'/complete',{method:'POST'}));
+ }catch(error){
+  await fetch('/api/chat/upload/'+encodeURIComponent(uploadId),{method:'DELETE'}).catch(()=>{});
+  throw error;
+ }
+}
+async function uploadChatAttachment(file){
+ const videoMime=chatVideoMime(file);
+ if(videoMime)return uploadChatVideo(file,videoMime);
+ const fd=new FormData();fd.append('files',file);fd.append('roomId',roomId);
+ const attachments=await chatUploadJson(await fetch('/api/chat/upload',{method:'POST',body:fd}));
+ if(!Array.isArray(attachments)||!attachments[0])throw new Error('The server did not return an attachment');
+ return attachments[0];
+}
 $('fileInput').onchange=async()=>{const fs=[...$('fileInput').files];if(!fs.length)return;if(fs.some(f=>f.size>50*1048576))return toast('Files must be under 50MB');
- toast('Uploading…');try{const fd=new FormData();fs.forEach(f=>fd.append('files',f));fd.append('roomId',roomId);const d=await(await fetch('/api/chat/upload',{method:'POST',body:fd})).json();
- if(!d.success)return toast(d.message||'Upload failed');dispatch($('msgInput').value.trim(),d.data);$('msgInput').value='';autosize()}catch(e){toast('Upload failed')}};
+ toast('Uploading…');try{const attachments=[];for(const file of fs)attachments.push(await uploadChatAttachment(file));
+ dispatch($('msgInput').value.trim(),attachments);$('msgInput').value='';autosize()}catch(e){toast(e.message||'Upload failed')}};
 $('pollBtn').onclick=()=>{const q=(prompt('Poll question')||'').trim();if(!q)return;const o=[...new Set((prompt('Options, separated by commas')||'').split(',').map(s=>s.trim()).filter(Boolean))];if(o.length<2)return toast('A poll needs at least 2 options');send({type:'create_poll',question:q,options:o})};
 function renderPoll(p){const voters=new Set();p.options.forEach(o=>o.voterIds.forEach(i=>voters.add(i)));const tot=voters.size,c=el('div','poll');c.dataset.pid=p.pollId;c.appendChild(el('h4','')).textContent=p.question;
  p.options.forEach(o=>{const mine=me&&o.voterIds.includes(me.id),pc=tot?Math.round(o.voterIds.length/tot*100):0,b=el('button','po'+(mine?' v':''),`<i class="fl" style="width:${pc}%"></i><span class="tx">${esc(o.text)}</span><span class="pc">${pc}% · ${o.voterIds.length}</span>`);b.onclick=()=>send({type:'vote_poll',pollId:p.pollId,optionId:o.id});c.appendChild(b)});

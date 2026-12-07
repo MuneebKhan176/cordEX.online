@@ -133,7 +133,7 @@ main{max-width:860px;margin:0 auto;padding:36px 32px 80px}
  <svg class="ring" id="ring" viewBox="0 0 24 24"><circle class="bg" cx="12" cy="12" r="10"/><circle class="fg" id="ringFg" cx="12" cy="12" r="10"/></svg>
 </div>
 <div class="thr" id="imageThumbs"></div><div class="thr" id="videoThumbs"></div>
-<input type="file" id="hiddenFileInput" accept="image/*" style="display:none"/><input type="file" id="hiddenVideoInput" accept="video/*" style="display:none"/>
+<input type="file" id="hiddenFileInput" accept="image/*" style="display:none"/><input type="file" id="hiddenVideoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display:none"/>
 <div class="sec"><span class="lab">Market sentiment</span><div class="sg"><button type="button" class="sb bull" id="bullishBtn" onclick="toggleSentiment('bullish')"><svg class="ic"><use href="#i-up"/></svg>Bullish</button><button type="button" class="sb bear" id="bearishBtn" onclick="toggleSentiment('bearish')"><svg class="ic"><use href="#i-down"/></svg>Bearish</button></div></div>
 <div class="sec"><span class="lab">Hashtags</span><div class="hr"><input id="postHashtags" placeholder="btc, trading, bullmarket" autocomplete="off"/></div><div class="hp" id="hashtagPreview"></div></div>
 <div class="ft"><a class="btn" href="/profile">Cancel</a><button type="button" class="btn p" id="postBtn" onclick="submitPost()">Post</button></div>
@@ -162,7 +162,7 @@ fetch('/api/dashboard').then(r=>r.json()).then(d=>{if(!d.success)return;const u=
 function cu(el,to){const t0=performance.now();(function f(t){const k=Math.min((t-t0)/900,1);el.textContent=fmt(Math.round(to*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f)})(t0)}
 </script>
 <script>
-const MAX_IMAGES=2,MAX_IMAGE_BYTES=8*1024*1024,MAX_VIDEOS=2,MAX_VIDEO_BYTES=50*1024*1024,STATUS_POLL_MS=1500;
+const MAX_IMAGES=2,MAX_IMAGE_BYTES=8*1024*1024,MAX_VIDEOS=1,MAX_VIDEO_BYTES=50*1024*1024,STATUS_POLL_MS=1500;
 let slotFiles=[null,null],videoSlotFiles=[null,null],selectedSentiment=null;
 const QUICK=['🚀','📈','📉','💎','🔥','💰','🐂','🐻','😂','😭','🤔','🙌'];
 /* counter ring */
@@ -178,6 +178,12 @@ function toggleSentiment(v){selectedSentiment=selectedSentiment===v?null:v;$('bu
 function parseTags(raw){return[...new Set((raw||'').split(/[\s,]+/).map(t=>t.replace(/^#/,'').trim().toLowerCase()).filter(t=>t&&/^[a-z0-9_]+$/i.test(t)))].slice(0,10)}
 $('postHashtags').addEventListener('input',()=>{$('hashtagPreview').innerHTML=parseTags($('postHashtags').value).map(t=>'<span>#'+t+'</span>').join('')});
 /* media slots */
+function detectVideoMime(file){
+ const allowed=['video/mp4','video/webm','video/quicktime'];
+ if(allowed.includes((file.type||'').toLowerCase()))return file.type.toLowerCase();
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ return ({mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'})[ext]||'';
+}
 const busy=s=>s.status==='uploading'||s.status==='processing'||s.status==='pending';
 function overlay(s){const pct=Math.round((s.progress||0)*100);
   const bar=busy(s)?'<i class="pb" style="width:'+(s.status==='processing'?100:pct)+'%"></i>':'';
@@ -197,14 +203,14 @@ $('hiddenFileInput').addEventListener('change',e=>{const f=e.target.files[0];e.t
   if(f.size>MAX_IMAGE_BYTES)return showMsg('That image is too large. Max size is 8MB per photo.','error');
   slotFiles[i]={file:f,kind:'image',status:'pending',progress:0,uploadId:null,media:null,previewUrl:URL.createObjectURL(f),errorMsg:null};renderThumbs();hideMsg();startUpload(slotFiles[i],renderThumbs)});
 $('hiddenVideoInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const i=videoSlotFiles.findIndex(x=>!x);if(i===-1)return;
-  if(!f.type.startsWith('video/'))return showMsg('Please select a video file.','error');
+  const mimeType=detectVideoMime(f);if(!mimeType)return showMsg('Unsupported video format. Use MP4, WebM, or MOV.','error');
   if(f.size>MAX_VIDEO_BYTES)return showMsg('That video is too large. Max size is 50MB.','error');
-  videoSlotFiles[i]={file:f,kind:'video',status:'pending',progress:0,uploadId:null,media:null,previewUrl:URL.createObjectURL(f),errorMsg:null};renderVideoThumbs();hideMsg();startUpload(videoSlotFiles[i],renderVideoThumbs)});
+  videoSlotFiles[i]={file:f,mimeType,kind:'video',status:'pending',progress:0,uploadId:null,media:null,previewUrl:URL.createObjectURL(f),errorMsg:null};renderVideoThumbs();hideMsg();startUpload(videoSlotFiles[i],renderVideoThumbs)});
 /* chunked upload */
 const anyBusy=()=>[...slotFiles,...videoSlotFiles].some(s=>s&&busy(s)),anyFailed=()=>[...slotFiles,...videoSlotFiles].some(s=>s&&s.status==='failed');
 async function startUpload(slot,onP){
   try{slot.status='uploading';slot.progress=0;onP();
-    const ir=await fetch('/api/upload/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fileName:slot.file.name,fileSize:slot.file.size,mimeType:slot.file.type,kind:slot.kind})});
+    const ir=await fetch('/api/upload/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fileName:slot.file.name,fileSize:slot.file.size,mimeType:slot.mimeType||slot.file.type,kind:slot.kind})});
     const id=await ir.json();if(!ir.ok||!id.success)throw new Error(id.message||'Failed to start upload');
     const{uploadId,chunkSize,totalChunks}=id.data;slot.uploadId=uploadId;
     for(let i=0;i<totalChunks;i++){const buf=await slot.file.slice(i*chunkSize,i*chunkSize+chunkSize).arrayBuffer();
@@ -221,7 +227,7 @@ function pollStatus(slot,onP){return new Promise(res=>{const t=setInterval(async
     if(!r.ok||!d.success){clearInterval(t);slot.status='failed';slot.errorMsg=d.message||'Processing failed';onP();return res()}
     slot.progress=d.data.progress??slot.progress;
     if(d.data.status==='ready'){clearInterval(t);slot.status='ready';slot.media=d.data.media;onP();return res()}
-    if(d.data.status==='failed'){clearInterval(t);slot.status='failed';slot.errorMsg='Video processing failed';onP();return res()}
+    if(d.data.status==='failed'){clearInterval(t);slot.status='failed';slot.errorMsg=d.data.error||'Video processing failed';showMsg(slot.errorMsg,'error');onP();return res()}
     onP()}catch(e){clearInterval(t);slot.status='failed';slot.errorMsg='Network error while processing video';onP();res()}},STATUS_POLL_MS)})}
 function cancelUpload(s){if(!s||!s.uploadId)return;fetch('/api/upload/'+s.uploadId,{method:'DELETE'}).catch(()=>{})}
 /* submit */

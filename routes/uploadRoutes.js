@@ -29,8 +29,15 @@ const rawChunkParser = express.raw({ type: '*/*', limit: '10mb' });
 router.post('/upload/init', express.json(), async (req, res) => {
   try {
     const { fileName, fileSize, mimetype, roomId, chunkSize } = req.body || {};
-    if (!roomId || !RoomManager.getRoom(roomId)) {
+    const room = roomId && RoomManager.getRoom(roomId);
+    if (!room) {
       return res.status(404).json({ success: false, message: 'Room not found' });
+    }
+    const isMember = Array.from(room.members.values()).some(
+      (member) => String(member.userId) === String(req.user.id)
+    );
+    if (!isMember) {
+      return res.status(403).json({ success: false, message: 'You are not in this room' });
     }
     const result = await chunkedUploadService.initUpload({
       fileName,
@@ -53,19 +60,24 @@ router.put('/upload/:uploadId/chunk/:index', rawChunkParser, async (req, res) =>
     if (!Buffer.isBuffer(req.body) || !req.body.length) {
       return res.status(400).json({ success: false, message: 'Empty chunk body' });
     }
-    const status = await chunkedUploadService.writeChunk(req.params.uploadId, index, req.body);
+    const status = await chunkedUploadService.writeChunk(req.params.uploadId, index, req.body, req.user.id);
     res.json({ success: true, data: status });
   } catch (err) {
-    const status = err.code === 'NOT_FOUND' ? 404 : 400;
+    const status = err.code === 'NOT_FOUND' ? 404 : err.code === 'FORBIDDEN' ? 403 : err.code === 'TOO_LARGE' ? 413 : 400;
     res.status(status).json({ success: false, message: err.message });
   }
 });
 
 /** GET /api/chat/upload/:uploadId/status — used to resume after a pause/refresh */
 router.get('/upload/:uploadId/status', (req, res) => {
-  const status = chunkedUploadService.getStatus(req.params.uploadId);
-  if (!status) return res.status(404).json({ success: false, message: 'Unknown upload session' });
-  res.json({ success: true, data: status });
+  try {
+    const status = chunkedUploadService.getStatus(req.params.uploadId, req.user.id);
+    if (!status) return res.status(404).json({ success: false, message: 'Unknown upload session' });
+    return res.json({ success: true, data: status });
+  } catch (err) {
+    const code = err.code === 'FORBIDDEN' ? 403 : 400;
+    return res.status(code).json({ success: false, message: err.message });
+  }
 });
 
 /** POST /api/chat/upload/:uploadId/complete — assembles chunks, runs the
@@ -73,18 +85,23 @@ router.get('/upload/:uploadId/status', (req, res) => {
  *  object exactly like the classic single-shot upload endpoint does. */
 router.post('/upload/:uploadId/complete', async (req, res) => {
   try {
-    const attachment = await chunkedUploadService.completeUpload(req.params.uploadId);
+    const attachment = await chunkedUploadService.completeUpload(req.params.uploadId, req.user.id);
     res.json({ success: true, data: attachment });
   } catch (err) {
-    const status = err.code === 'NOT_FOUND' ? 404 : err.code === 'INCOMPLETE' ? 409 : 400;
+    const status = err.code === 'NOT_FOUND' ? 404 : err.code === 'FORBIDDEN' ? 403 : err.code === 'INCOMPLETE' ? 409 : err.code === 'TOO_LARGE' ? 413 : 400;
     res.status(status).json({ success: false, message: err.message });
   }
 });
 
 /** DELETE /api/chat/upload/:uploadId — cancel, cleans up temp chunks */
 router.delete('/upload/:uploadId', async (req, res) => {
-  await chunkedUploadService.abortUpload(req.params.uploadId);
-  res.json({ success: true });
+  try {
+    await chunkedUploadService.abortUpload(req.params.uploadId, req.user.id);
+    return res.json({ success: true });
+  } catch (err) {
+    const code = err.code === 'FORBIDDEN' ? 403 : 400;
+    return res.status(code).json({ success: false, message: err.message });
+  }
 });
 
 /** GET /api/chat/link-preview?url=... — used as a fallback for the

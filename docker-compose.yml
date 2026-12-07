@@ -191,8 +191,19 @@ services:
       FUTURES_ENGINE_HOST: futures-engine
       FUTURES_ENGINE_PORT: 9001
       AI_ANALYTICS_SERVICE_URL: http://ai-analytics:8001
+    # Host Nginx is the public entry point; keep the Node API off public interfaces.
     ports:
-      - "7070:7070"
+      - "127.0.0.1:7070:7070"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:7070/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     volumes:
       - cordex_uploads:/app/uploads
     depends_on:
