@@ -372,15 +372,22 @@ $('emo').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=$('
 $('emojiBtn').onclick=()=>{closeMenu();$('emo').classList.toggle('open')};
 $('attachBtn').onclick=()=>{$('fileInput').value='';$('fileInput').click()};
 const CHAT_CHUNK_BYTES=512*1024;
+function chatVideoMime(file){
+ const allowed=['video/mp4','video/webm','video/quicktime'];
+ const type=(file.type||'').toLowerCase();
+ if(allowed.includes(type))return type;
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ return ({mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'})[ext]||'';
+}
 async function chatUploadJson(response){
  let data;
  try{data=await response.json()}catch(_){throw new Error('Unexpected server response (HTTP '+response.status+')')}
  if(!response.ok||!data.success)throw new Error(data.message||'Upload failed (HTTP '+response.status+')');
  return data.data;
 }
-async function uploadChatVideo(file){
+async function uploadChatVideo(file,mimetype){
  const init=await chatUploadJson(await fetch('/api/chat/upload/init',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({fileName:file.name,fileSize:file.size,mimetype:file.type,roomId,chunkSize:CHAT_CHUNK_BYTES})}));
+  body:JSON.stringify({fileName:file.name,fileSize:file.size,mimetype,roomId,chunkSize:CHAT_CHUNK_BYTES})}));
  const {uploadId,chunkSize,totalChunks}=init;
  try{
   for(let i=0;i<totalChunks;i++){
@@ -396,7 +403,8 @@ async function uploadChatVideo(file){
  }
 }
 async function uploadChatAttachment(file){
- if(file.type.startsWith('video/'))return uploadChatVideo(file);
+ const videoMime=chatVideoMime(file);
+ if(videoMime)return uploadChatVideo(file,videoMime);
  const fd=new FormData();fd.append('files',file);fd.append('roomId',roomId);
  const attachments=await chatUploadJson(await fetch('/api/chat/upload',{method:'POST',body:fd}));
  if(!Array.isArray(attachments)||!attachments[0])throw new Error('The server did not return an attachment');
