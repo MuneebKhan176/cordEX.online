@@ -277,7 +277,12 @@ async function processVideoAsync(uploadId, buffer, session) {
     let tmpDir = null;
     try {
         tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'post-video-'));
-        const srcPath = path.join(tmpDir, 'source.mp4');
+        const sourceExtension = ({
+            'video/mp4': '.mp4',
+            'video/webm': '.webm',
+            'video/quicktime': '.mov',
+        })[session.mimeType] || '.mp4';
+        const srcPath = path.join(tmpDir, `source${sourceExtension}`);
         fs.writeFileSync(srcPath, buffer);
         const out480 = path.join(tmpDir, '480p.mp4');
         const out720 = path.join(tmpDir, '720p.mp4');
