@@ -133,7 +133,7 @@ main{max-width:860px;margin:0 auto;padding:36px 32px 80px}
  <svg class="ring" id="ring" viewBox="0 0 24 24"><circle class="bg" cx="12" cy="12" r="10"/><circle class="fg" id="ringFg" cx="12" cy="12" r="10"/></svg>
 </div>
 <div class="thr" id="imageThumbs"></div><div class="thr" id="videoThumbs"></div>
-<input type="file" id="hiddenFileInput" accept="image/*" style="display:none"/><input type="file" id="hiddenVideoInput" accept="video/*" style="display:none"/>
+<input type="file" id="hiddenFileInput" accept="image/*" style="display:none"/><input type="file" id="hiddenVideoInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display:none"/>
 <div class="sec"><span class="lab">Market sentiment</span><div class="sg"><button type="button" class="sb bull" id="bullishBtn" onclick="toggleSentiment('bullish')"><svg class="ic"><use href="#i-up"/></svg>Bullish</button><button type="button" class="sb bear" id="bearishBtn" onclick="toggleSentiment('bearish')"><svg class="ic"><use href="#i-down"/></svg>Bearish</button></div></div>
 <div class="sec"><span class="lab">Hashtags</span><div class="hr"><input id="postHashtags" placeholder="btc, trading, bullmarket" autocomplete="off"/></div><div class="hp" id="hashtagPreview"></div></div>
 <div class="ft"><a class="btn" href="/profile">Cancel</a><button type="button" class="btn p" id="postBtn" onclick="submitPost()">Post</button></div>
@@ -162,7 +162,7 @@ fetch('/api/dashboard').then(r=>r.json()).then(d=>{if(!d.success)return;const u=
 function cu(el,to){const t0=performance.now();(function f(t){const k=Math.min((t-t0)/900,1);el.textContent=fmt(Math.round(to*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f)})(t0)}
 </script>
 <script>
-const MAX_IMAGES=2,MAX_IMAGE_BYTES=8*1024*1024,MAX_VIDEOS=2,MAX_VIDEO_BYTES=50*1024*1024,STATUS_POLL_MS=1500;
+const MAX_IMAGES=2,MAX_IMAGE_BYTES=8*1024*1024,MAX_VIDEOS=1,MAX_VIDEO_BYTES=50*1024*1024,STATUS_POLL_MS=1500;
 let slotFiles=[null,null],videoSlotFiles=[null,null],selectedSentiment=null;
 const QUICK=['🚀','📈','📉','💎','🔥','💰','🐂','🐻','😂','😭','🤔','🙌'];
 /* counter ring */
@@ -221,7 +221,7 @@ function pollStatus(slot,onP){return new Promise(res=>{const t=setInterval(async
     if(!r.ok||!d.success){clearInterval(t);slot.status='failed';slot.errorMsg=d.message||'Processing failed';onP();return res()}
     slot.progress=d.data.progress??slot.progress;
     if(d.data.status==='ready'){clearInterval(t);slot.status='ready';slot.media=d.data.media;onP();return res()}
-    if(d.data.status==='failed'){clearInterval(t);slot.status='failed';slot.errorMsg='Video processing failed';onP();return res()}
+    if(d.data.status==='failed'){clearInterval(t);slot.status='failed';slot.errorMsg=d.data.error||'Video processing failed';showMsg(slot.errorMsg,'error');onP();return res()}
     onP()}catch(e){clearInterval(t);slot.status='failed';slot.errorMsg='Network error while processing video';onP();res()}},STATUS_POLL_MS)})}
 function cancelUpload(s){if(!s||!s.uploadId)return;fetch('/api/upload/'+s.uploadId,{method:'DELETE'}).catch(()=>{})}
 /* submit */
