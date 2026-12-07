@@ -11,9 +11,9 @@ WORKDIR /app
 # fluent-ffmpeg is only a Node wrapper. CryptoSquare video processing also
 # needs the native ffmpeg and ffprobe executables inside this container.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \\
-    && ffmpeg -version \\
-    && ffprobe -version \\
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && ffmpeg -version \
+    && ffprobe -version \
     && rm -rf /var/lib/apt/lists/*
 
 # Install exactly the dependency versions recorded in package-lock.json.
