@@ -1,4 +1,3 @@
-
 const express = require('express');
 const path = require('path');
 const http = require('http');
@@ -102,60 +101,18 @@ app.use(authRoutes);
 app.use(transferRoutes);
 app.use(chatRoutes);
 
-// ---------------- AI Service ----------------
+// ---------------- AI Chatbot ----------------
+// The chatbot (auth, Gemini orchestration, tool calls) always runs in this Node
+// process. When AI_ANALYTICS_SERVICE_URL is set, aiTools.js calls the Python
+// analytics service (/v1/tool/* and /v1/reasoning/infer) for private analytics
+// and knowledge inference. The Python service has NO /api/ai-chatbot/message
+// route, so the chat request itself must never be proxied to it.
 
 const AI_ANALYTICS_SERVICE_URL = process.env.AI_ANALYTICS_SERVICE_URL
     ? process.env.AI_ANALYTICS_SERVICE_URL.replace(/\/+$/, '')
     : null;
 
-if (AI_ANALYTICS_SERVICE_URL) {
-
-    app.post('/api/ai-chatbot/message', async (req, res) => {
-
-        try {
-
-            const aiResponse = await fetch(
-                `${AI_ANALYTICS_SERVICE_URL}/api/ai-chatbot/message`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(req.body || {})
-                }
-            );
-
-            const responseBody = await aiResponse.text();
-
-            res.status(aiResponse.status);
-
-            res.type(
-                aiResponse.headers.get('content-type') ||
-                'application/json'
-            );
-
-            return res.send(responseBody);
-
-        } catch (error) {
-
-            console.error(
-                '[AI proxy] AI service request failed:',
-                error.message
-            );
-
-            return res.status(503).json({
-                success: false,
-                fallback: true,
-                reply: 'Sorry, the AI assistant is temporarily unavailable. Please try again in a moment.'
-            });
-        }
-    });
-
-} else {
-
-    app.use(aiChatbotRoutes);
-
-}
+app.use(aiChatbotRoutes);
 
 // ---------------- Remaining Routes ----------------
 
@@ -233,11 +190,9 @@ async function startServer() {
             );
 
             console.log(
-                `AI chatbot mode: ${
-                    AI_ANALYTICS_SERVICE_URL
-                        ? 'separate service'
-                        : 'in-process'
-                }`
+                `AI chatbot: in-process (analytics service: ${
+                    AI_ANALYTICS_SERVICE_URL || 'not configured'
+                })`
             );
 
             console.log('-----------------------------------');
