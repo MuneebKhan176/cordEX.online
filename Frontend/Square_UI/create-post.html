@@ -178,6 +178,12 @@ function toggleSentiment(v){selectedSentiment=selectedSentiment===v?null:v;$('bu
 function parseTags(raw){return[...new Set((raw||'').split(/[\s,]+/).map(t=>t.replace(/^#/,'').trim().toLowerCase()).filter(t=>t&&/^[a-z0-9_]+$/i.test(t)))].slice(0,10)}
 $('postHashtags').addEventListener('input',()=>{$('hashtagPreview').innerHTML=parseTags($('postHashtags').value).map(t=>'<span>#'+t+'</span>').join('')});
 /* media slots */
+function detectVideoMime(file){
+ const allowed=['video/mp4','video/webm','video/quicktime'];
+ if(allowed.includes((file.type||'').toLowerCase()))return file.type.toLowerCase();
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ return ({mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime'})[ext]||'';
+}
 const busy=s=>s.status==='uploading'||s.status==='processing'||s.status==='pending';
 function overlay(s){const pct=Math.round((s.progress||0)*100);
   const bar=busy(s)?'<i class="pb" style="width:'+(s.status==='processing'?100:pct)+'%"></i>':'';
@@ -197,14 +203,14 @@ $('hiddenFileInput').addEventListener('change',e=>{const f=e.target.files[0];e.t
   if(f.size>MAX_IMAGE_BYTES)return showMsg('That image is too large. Max size is 8MB per photo.','error');
   slotFiles[i]={file:f,kind:'image',status:'pending',progress:0,uploadId:null,media:null,previewUrl:URL.createObjectURL(f),errorMsg:null};renderThumbs();hideMsg();startUpload(slotFiles[i],renderThumbs)});
 $('hiddenVideoInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const i=videoSlotFiles.findIndex(x=>!x);if(i===-1)return;
-  if(!f.type.startsWith('video/'))return showMsg('Please select a video file.','error');
+  const mimeType=detectVideoMime(f);if(!mimeType)return showMsg('Unsupported video format. Use MP4, WebM, or MOV.','error');
   if(f.size>MAX_VIDEO_BYTES)return showMsg('That video is too large. Max size is 50MB.','error');
-  videoSlotFiles[i]={file:f,kind:'video',status:'pending',progress:0,uploadId:null,media:null,previewUrl:URL.createObjectURL(f),errorMsg:null};renderVideoThumbs();hideMsg();startUpload(videoSlotFiles[i],renderVideoThumbs)});
+  videoSlotFiles[i]={file:f,mimeType,kind:'video',status:'pending',progress:0,uploadId:null,media:null,previewUrl:URL.createObjectURL(f),errorMsg:null};renderVideoThumbs();hideMsg();startUpload(videoSlotFiles[i],renderVideoThumbs)});
 /* chunked upload */
 const anyBusy=()=>[...slotFiles,...videoSlotFiles].some(s=>s&&busy(s)),anyFailed=()=>[...slotFiles,...videoSlotFiles].some(s=>s&&s.status==='failed');
 async function startUpload(slot,onP){
   try{slot.status='uploading';slot.progress=0;onP();
-    const ir=await fetch('/api/upload/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fileName:slot.file.name,fileSize:slot.file.size,mimeType:slot.file.type,kind:slot.kind})});
+    const ir=await fetch('/api/upload/init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fileName:slot.file.name,fileSize:slot.file.size,mimeType:slot.mimeType||slot.file.type,kind:slot.kind})});
     const id=await ir.json();if(!ir.ok||!id.success)throw new Error(id.message||'Failed to start upload');
     const{uploadId,chunkSize,totalChunks}=id.data;slot.uploadId=uploadId;
     for(let i=0;i<totalChunks;i++){const buf=await slot.file.slice(i*chunkSize,i*chunkSize+chunkSize).arrayBuffer();
