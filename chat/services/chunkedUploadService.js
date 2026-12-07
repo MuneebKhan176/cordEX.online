@@ -46,7 +46,18 @@ const MAX_CHUNK_SIZE = 8 * 1024 * 1024; // 8MB per chunk — generous ceiling, c
 /** uploadId -> { dir, meta, receivedChunks: Set<number>, createdAt, roomId, userId } */
 const sessions = new Map();
 
-fsp.mkdir(TMP_ROOT, { recursive: true }).catch(() => {});
+// A Node restart clears the in-memory session map. Remove any leftover chunk
+// directories from the previous process before accepting new uploads, or the
+// orphaned files could steadily consume the EC2/container filesystem.
+const startupCleanup = (async () => {
+  await fsp.mkdir(TMP_ROOT, { recursive: true });
+  const entries = await fsp.readdir(TMP_ROOT, { withFileTypes: true });
+  await Promise.all(entries.map((entry) =>
+    fsp.rm(path.join(TMP_ROOT, entry.name), { recursive: true, force: true })
+  ));
+})().catch((err) => {
+  console.error('[chat uploads] temporary directory cleanup failed:', err);
+});
 
 function newUploadId() {
   return crypto.randomUUID();
@@ -60,6 +71,7 @@ function chunkPath(dir, index) {
  *  will attach chunks to, plus how many chunks the server expects (so
  *  the client and server agree on chunking even after a resume). */
 async function initUpload({ fileName, fileSize, mimetype, chunkSize, roomId, userId }) {
+  await startupCleanup;
   const supportedMime = Object.values(ALLOWED_MIME).some((types) => types.includes(mimetype));
   if (
     typeof fileName !== 'string' || !fileName.trim() || fileName.length > 180 ||
