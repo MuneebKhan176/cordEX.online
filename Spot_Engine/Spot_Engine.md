@@ -56,3 +56,26 @@ were resting on the old book — a reconciliation job should re-send any
 still-`OPEN` LIMIT orders from MySQL after a fresh engine process comes
 up (a plain reconnect of the same long-running engine process needs no
 action, since its in-memory book was never lost).
+
+## Source layout
+
+The engine implementation is organized into six C++ source/module files:
+
+- `trade_engine.cpp`: process entry point and port-9000 listener startup.
+- `tcp_server.hpp`: the persistent newline-delimited TCP connection loop.
+- `engine.hpp`: packet dispatch, validation, and response orchestration.
+- `order_book.hpp`: the in-memory per-symbol order book and matching logic.
+- `engine_types.hpp`: shared order/message models, conversions, and packet parsing.
+- `json_utils.hpp`: the existing lightweight JSON extraction and formatting helpers.
+
+The modules are included through the existing entry point, so the engine remains a
+single executable and the TCP port, packet format, matching rules, and response
+ordering remain unchanged.
+
+## Build
+
+From the repository root, build the engine with the repository Dockerfile:
+
+```bash
+docker build -f Spot_Engine/Dockerfile -t cordex-spot-engine .
+```

@@ -6,7 +6,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
-COPY Spot_Engine/trade_engine.cpp ./trade_engine.cpp
+COPY Spot_Engine/ ./Spot_Engine/
+WORKDIR /src/Spot_Engine
 
 RUN g++ -std=c++20 -O2 -pthread trade_engine.cpp -o /usr/local/bin/spot-engine
 
