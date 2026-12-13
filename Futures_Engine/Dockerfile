@@ -6,9 +6,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
-COPY Futures_Engine/futures_engine.cpp ./futures_engine.cpp
+COPY Futures_Engine/Trading_Engine_CPP/ ./Trading_Engine_CPP/
 
-RUN g++ -std=c++20 -O2 -pthread futures_engine.cpp -o /usr/local/bin/futures-engine
+RUN g++ -std=c++20 -O2 -pthread Trading_Engine_CPP/futures_engine.cpp -o /usr/local/bin/futures-engine
 
 # Keep the runtime image small.
 FROM debian:bookworm-slim
