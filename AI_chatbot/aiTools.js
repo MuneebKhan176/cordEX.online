@@ -42,8 +42,19 @@ const USER_STATABLE_FACTS = [
   'limit_price_not_reached',
   'insufficient_market_liquidity',
   'order_status_unknown',
+  'long_position',
+  'short_position',
+  'market_price_rising',
+  'market_price_falling',
+  'leverage_in_use',
+  'limit_buy_order',
+  'limit_sell_order',
+  'market_price_above_limit',
+  'market_price_below_limit',
+  'cross_margin_mode',
+  'isolated_margin_mode',
 ];
-const MAX_INFERENCE_FACTS = 12;
+const MAX_INFERENCE_FACTS = 16;
 
 const TOOL_DECLARATIONS = [
   {
@@ -57,24 +68,24 @@ const TOOL_DECLARATIONS = [
     },
   },
   {
-    name: 'run_knowledge_inference',
+    name: 'run_knowledge_agent',
     description:
-      'Deterministic rule-based troubleshooting. Use for: a failed transfer, an order that has not executed, or whether open Futures positions lack a stop loss / take profit. Pass ONLY facts the user explicitly stated (never guesses): ' +
-      'transfer_failed (a user-to-user transfer was rejected), insufficient_available_balance (user says available balance was too low), recipient_account_invalid (recipient account wrong/not found), transfer_to_self (tried to send to own account), ' +
-      'order_not_executed, order_has_target_price (limit/target price set), limit_price_not_reached, insufficient_market_liquidity, order_status_unknown. ' +
-      'Set check_open_positions to true to let the SERVER read the user\'s own open Futures positions for stop-loss / take-profit facts. ' +
-      'Returns inferred_facts, applied_rules and a trace. Explain the trace; never add conclusions that are not in inferred_facts.',
+      'Run CORDEX\'s deterministic trading Knowledge-Based Agent. Use for deductions about transfer failures, unfilled orders, long/short price direction, leverage sensitivity, margin mode and Futures exit levels. Pass ONLY facts the user explicitly stated (never guess): ' +
+      'transfer_failed, insufficient_available_balance, recipient_account_invalid, transfer_to_self, order_not_executed, order_has_target_price, limit_price_not_reached, insufficient_market_liquidity, order_status_unknown, ' +
+      'long_position, short_position, market_price_rising, market_price_falling, leverage_in_use, limit_buy_order, limit_sell_order, market_price_above_limit, market_price_below_limit, cross_margin_mode, isolated_margin_mode. ' +
+      'Set check_open_positions to true so the SERVER reads the signed-in user\'s own positions for stop-loss / take-profit facts. ' +
+      'Returns the TELL/ASK/TELL cycle, inferred facts, recommendations and proof trace. Selected actions are advisory only; no trade or account mutation is performed.',
     parameters: {
       type: 'OBJECT',
       properties: {
         facts: {
           type: 'ARRAY',
-          description: 'Fact identifiers the user explicitly stated.',
+          description: 'Only fact identifiers directly stated by the user.',
           items: { type: 'STRING', enum: USER_STATABLE_FACTS },
         },
         check_open_positions: {
           type: 'BOOLEAN',
-          description: "True to check the user's own open Futures positions for missing stop loss / take profit.",
+          description: "True to check the signed-in user's Futures positions for missing stop loss / take profit.",
         },
       },
     },
@@ -255,7 +266,7 @@ async function checkAnalyticsConnection() {
     }
     const json = await resp.json().catch(() => ({}));
     if (resp.ok && json.success) {
-      console.log('[AI_chatbot] ✓ Secret accepted and a real read-only query succeeded. RAG data path is WORKING.');
+      console.log('[AI_chatbot] ✓ Secret accepted and a real read-only query succeeded. read-only analytics path is WORKING.');
       return true;
     }
   } catch (err) {
@@ -280,7 +291,7 @@ async function callInference(facts) {
   const started = Date.now();
   let resp;
   try {
-    resp = await fetch(`${baseUrl}/v1/reasoning/infer`, {
+    resp = await fetch(`${baseUrl}/v1/agent/step`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Internal-Secret': secret },
       body: JSON.stringify({ facts }),
@@ -307,14 +318,14 @@ async function callInference(facts) {
   const json = await resp.json();
   if (json && json.success) {
     const { success: _ok, ...data } = json;
-    console.log(`[AI_tools] ✓ tool=run_knowledge_inference rules=[${(data.applied_rules || []).join(',') || '-'}] (${Date.now() - started} ms)`);
+    console.log(`[AI_tools] ✓ tool=run_knowledge_agent rules=[${(data.applied_rules || []).join(',') || '-'}] (${Date.now() - started} ms)`);
     return { success: true, data };
   }
   console.error('[AI_tools] ✗ inference endpoint reported a failure — see the PYTHON console.');
   return fail();
 }
 
-async function runKnowledgeInference(rawArgs, ctx) {
+async function runKnowledgeAgent(rawArgs, ctx) {
   const raw = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
   const stated = Array.isArray(raw.facts) ? raw.facts : [];
   if (stated.length > MAX_INFERENCE_FACTS) return fail('Too many facts supplied.');
@@ -330,6 +341,7 @@ async function runKnowledgeInference(rawArgs, ctx) {
   const data_notes = [];
   let positionsWithoutStopLoss;
   let positionsWithoutTakeProfit;
+  let positionsWithoutBothExitLevels;
 
   // Position facts come ONLY from authenticated application data, read with the
   // JWT-derived ctx.userId, never from Gemini or the user's wording.
@@ -344,20 +356,29 @@ async function runKnowledgeInference(rawArgs, ctx) {
       const unset = (v) => v === null || v === undefined; // explicit null = not set
       const noSl = positions.filter((p) => unset(p.stop_loss));
       const noTp = positions.filter((p) => unset(p.take_profit));
+      const noBoth = positions.filter((p) => unset(p.stop_loss) && unset(p.take_profit));
       if (noSl.length) facts.set('stop_loss_missing', 'application_data');
       if (noTp.length) facts.set('take_profit_missing', 'application_data');
+      if (noBoth.length) facts.set('both_exit_levels_missing_on_same_position', 'application_data');
       positionsWithoutStopLoss = noSl.map((p) => `${p.symbol} ${p.position_side}`);
       positionsWithoutTakeProfit = noTp.map((p) => `${p.symbol} ${p.position_side}`);
+      positionsWithoutBothExitLevels = noBoth.map((p) => `${p.symbol} ${p.position_side}`);
     }
   }
 
-  if (facts.size === 0) return fail('No usable facts were provided.');
+  if (facts.size === 0) {
+    if (data_notes.length) {
+      return { success: true, data: { agent: 'CORDEX Trading Knowledge-Based Agent', initial_facts: [], inferred_facts: [], applied_rules: [], trace: [], explanation: data_notes.join(' '), data_notes, recommendations: [], agent_cycle: { steps: [], selected_action: 'no_open_positions', action_executed: false } } };
+    }
+    return fail('No usable facts were provided.');
+  }
 
   const result = await callInference([...facts].map(([id, origin]) => ({ id, origin })));
   if (!result.success) return result;
 
   if (positionsWithoutStopLoss) result.data.positions_without_stop_loss = positionsWithoutStopLoss;
   if (positionsWithoutTakeProfit) result.data.positions_without_take_profit = positionsWithoutTakeProfit;
+  if (positionsWithoutBothExitLevels) result.data.positions_without_both_exit_levels = positionsWithoutBothExitLevels;
   if (data_notes.length) result.data.data_notes = data_notes;
   return result;
 }
@@ -464,7 +485,8 @@ const PRIVATE_HANDLERS = {
   get_spot_performance: pythonTool('get_spot_performance', ['days', 'symbol']),
   get_current_futures_positions: getCurrentFuturesPositions,
   get_current_futures_wallet: getCurrentFuturesWallet,
-  run_knowledge_inference: runKnowledgeInference,
+  run_knowledge_agent: runKnowledgeAgent,
+  run_knowledge_inference: runKnowledgeAgent,
 };
 
 /**

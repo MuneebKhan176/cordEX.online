@@ -22,7 +22,7 @@ U, A = "user_statement", "application_data"
 
 def run(*facts):
     """facts: ids; position/stop-loss/take-profit facts automatically use application_data."""
-    items = [{"id": f, "origin": A if f in {"position_open", "stop_loss_missing", "take_profit_missing"} else U}
+    items = [{"id": f, "origin": A if f in {"position_open", "stop_loss_missing", "take_profit_missing", "both_exit_levels_missing_on_same_position"} else U}
              for f in facts]
     return forward_chain(KB, items)
 
@@ -81,7 +81,7 @@ class TestRules(unittest.TestCase):
 
     # ── rule chains ────────────────────────────────────────────────────
     def test_09_chain_r4_r5_r6(self):
-        r = run("position_open", "stop_loss_missing", "take_profit_missing")
+        r = run("position_open", "stop_loss_missing", "take_profit_missing", "both_exit_levels_missing_on_same_position")
         self.assertEqual(r["applied_rules"], ["R4", "R5", "R6"])
         self.assertIn("no_exit_orders_configured", r["inferred_facts"])
 
@@ -181,7 +181,8 @@ class TestRules(unittest.TestCase):
         for rule in KB.rules:
             self.assertTrue(rule.explanation, rule.id)
             self.assertTrue(rule.provenance.get("reference"), rule.id)
-            self.assertTrue(rule.faq_refs, rule.id)
+            if rule.provenance.get('basis') == 'faq':
+                self.assertTrue(rule.faq_refs, rule.id)
 
 
 class TestKnowledgeBaseValidation(unittest.TestCase):
@@ -191,7 +192,7 @@ class TestKnowledgeBaseValidation(unittest.TestCase):
             return load_knowledge_base(fp, rp)
 
     def test_shipped_rule_base_is_valid(self):
-        self.assertGreaterEqual(len(KB.rules), 10)
+        self.assertGreaterEqual(len(KB.rules), 25)
 
     def test_duplicate_rule_ids_detected(self):
         with self.assertRaisesRegex(KnowledgeBaseError, "Duplicate rule"):

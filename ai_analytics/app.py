@@ -14,8 +14,16 @@ from .reasoning import (
     InvalidFactError,
     KnowledgeBase,
     KnowledgeBaseError,
+    KnowledgeBasedAgent,
     forward_chain,
     load_knowledge_base,
+)
+from .reasoning.logic import (
+    LogicSyntaxError,
+    ModelLimitError,
+    entails_by_contradiction,
+    model_check_entails,
+    theorem_prove,
 )
 
 logging.basicConfig(
@@ -153,3 +161,65 @@ def infer(req: InferRequest):
              len(result["initial_facts"]), len(result["inferred_facts"]),
              ",".join(result["applied_rules"]) or "-", result["inference_time_ms"])
     return result
+
+# ── Knowledge-Based Agent: TELL / ASK / TELL ─────────────────────────────
+@app.post(
+    "/v1/agent/step",
+    dependencies=[Depends(require_service_auth), Depends(limit_body_size)],
+)
+def agent_step(req: InferRequest):
+    """Add trading percepts, infer supported facts, ask for an advisory action, then record it."""
+    try:
+        result = KnowledgeBasedAgent(get_knowledge_base()).run(
+            [fact.model_dump() for fact in req.facts]
+        )
+    except InvalidFactError as exc:
+        log.warning("Knowledge-agent percept rejected: %s", exc)
+        raise HTTPException(status_code=422, detail=str(exc))
+    except Exception:
+        log.exception("Knowledge-based agent failed")
+        return {"success": False, "error": GENERIC_ERROR}
+    cycle = result["agent_cycle"]
+    log.info(
+        "agent cycle: percepts=%d inferred=%d action=%s (%.2f ms)",
+        len(result["initial_facts"]), len(result["inferred_facts"]),
+        cycle["selected_action"], result["inference_time_ms"],
+    )
+    return result
+
+
+MAX_LOGIC_SENTENCES = 20
+MAX_LOGIC_SYMBOLS = 16
+
+
+class LogicRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    knowledge: list[str] = Field(default_factory=list, max_length=MAX_LOGIC_SENTENCES)
+    query: str = Field(..., min_length=1, max_length=256)
+
+
+@app.post(
+    "/v1/logic/entails",
+    dependencies=[Depends(require_service_auth), Depends(limit_body_size)],
+)
+def logic_entails(req: LogicRequest):
+    """Expose propositional model checking, contradiction and theorem-proof operations."""
+    try:
+        model_check = model_check_entails(
+            req.knowledge, req.query, max_symbols=MAX_LOGIC_SYMBOLS
+        )
+        contradiction = entails_by_contradiction(
+            req.knowledge, req.query, max_symbols=MAX_LOGIC_SYMBOLS
+        )
+        proof = theorem_prove(req.knowledge, req.query)
+    except (LogicSyntaxError, ModelLimitError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {
+        "success": True,
+        "query": req.query,
+        "model_checking": model_check,
+        "proof_by_contradiction": contradiction,
+        "theorem_proof": proof,
+        "deduction_theorem": "KB entails Q iff (KB IMPLIES Q) is valid",
+        "entailment_by_unsatisfiability": "KB entails Q iff (KB AND NOT Q) is unsatisfiable",
+    }

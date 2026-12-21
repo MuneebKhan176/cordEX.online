@@ -79,5 +79,38 @@ class TestReasoningEndpoint(unittest.TestCase):
         self.assertEqual(self.client.post(URL, json={"facts": []}, headers=H).status_code, 422)
 
 
+    def test_knowledge_agent_tell_ask_tell_cycle(self):
+        body = {"facts": [
+            {"id": "limit_buy_order", "origin": "user_statement"},
+            {"id": "market_price_above_limit", "origin": "user_statement"},
+        ]}
+        response = self.client.post("/v1/agent/step", json=body, headers=H)
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertIn("limit_buy_waiting_for_price", result["inferred_facts"])
+        self.assertEqual(
+            [step["operation"] for step in result["agent_cycle"]["steps"]],
+            ["TELL", "ASK", "TELL"],
+        )
+        self.assertFalse(result["agent_cycle"]["action_executed"])
+
+    def test_knowledge_agent_rejects_asserted_conclusion(self):
+        body = {"facts": [{"id": "limit_buy_waiting_for_price", "origin": "user_statement"}]}
+        self.assertEqual(self.client.post("/v1/agent/step", json=body, headers=H).status_code, 422)
+
+    def test_logic_entailment_endpoint(self):
+        body = {"knowledge": ["P", "P => Q"], "query": "Q"}
+        response = self.client.post("/v1/logic/entails", json=body, headers=H)
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertTrue(result["model_checking"]["entailed"])
+        self.assertTrue(result["proof_by_contradiction"]["entailed"])
+        self.assertTrue(result["theorem_proof"]["proven"])
+
+    def test_logic_endpoint_rejects_malformed_sentence(self):
+        body = {"knowledge": ["P AND"], "query": "Q"}
+        self.assertEqual(self.client.post("/v1/logic/entails", json=body, headers=H).status_code, 422)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,7 @@ cordEX.online is a demonstration trading platform that combines trading, wallets
 - Feed and Recommendation Pipeline
 - Chat System
 - AI Support Assistant
+- Knowledge-Based Trading Agent
 - Media Pipeline
 - Representative Data Flows
 - Local Development
@@ -923,6 +924,26 @@ Instead of embeddings, the current implementation uses lightweight keyword scori
 The chatbot also provides a graceful fallback response when the external AI service is unavailable.
 
 The default model is gemini-2.5-flash, configurable through the environment.
+
+---
+
+# Knowledge-Based Trading Agent
+
+The Python analytics service now runs a deterministic trading Knowledge-Based Agent alongside the existing read-only analytics tools.
+
+The chatbot uses the FAQ retriever for documented platform answers, while the Python knowledge base performs logical deductions from explicit trading facts and declarative rules. The agent follows the AI 211 Knowledge-Based Agent cycle:
+
+    TELL percepts
+        |
+        v
+    ASK which advisory action follows
+        |
+        v
+    TELL the selected action sentence
+
+The knowledge base covers transfers, unfilled orders, long/short price direction, leverage sensitivity, Futures stop-loss / take-profit configuration, and cross / isolated margin. It uses forward chaining and Modus Ponens over validated facts and rules. A separate propositional-logic module supports the five logical connectives, model checking, entailment by contradiction, and sound proof steps using And-Elimination and Modus Ponens.
+
+The agent's selected action is advisory only. It cannot place or modify trades, transfer funds, close positions, or mutate user accounts. See `ai_analytics/KNOWLEDGE_AGENT.md` for the knowledge representation, API contract, and test commands.
 
 ---
 
